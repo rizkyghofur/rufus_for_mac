@@ -47,7 +47,7 @@
 ### Cara Kerja
 
 #### Alur Penggunaan
-1. Unduh `Rufus-1.4.zip` dari halaman [Releases](https://github.com/rizkyghofur/rufus_for_mac/releases), ekstrak, dan pindahkan `Rufus.app` ke folder **Aplikasi** (`/Applications`).
+1. Unduh `Rufus-1.4.dmg` dari halaman [Releases](https://github.com/rizkyghofur/rufus_for_mac/releases), buka file DMG, lalu seret `Rufus.app` ke folder **Applications** (`/Applications`). (Tersedia juga arsip `Rufus-1.4.zip`.)
 2. Hubungkan flashdisk USB (atau aktifkan *Tampilkan disk USB tipe fixed* untuk SSD/HDD USB) dan pilih perangkat. Disk internal macOS dan disk virtual tidak pernah ditawarkan.
 3. Klik **PILIH**, seret file image, atau buka panah **Unduh ISO…** (tersedia juga tombol simpan di samping daftar perangkat untuk mencadangkan USB ke `.vhd`/`.img`).
 4. Sesuaikan mode, skema partisi, sistem file, atau buka **Windows User Experience…** bila diperlukan.
@@ -66,7 +66,7 @@ Tidak memerlukan Homebrew maupun dependensi SwiftPM. Membutuhkan Xcode dengan SD
 ```sh
 ./test.sh    # Menjalankan seluruh 38 tes XCTest (unit, disk virtual, integrasi & preview)
 ./build.sh   # Build Release Universal (arm64 + x86_64) dan verifikasi codesign
-./rilis.sh   # Build, verifikasi SHA-256 vendor, dan buat paket rilis ZIP
+./rilis.sh   # Build, verifikasi SHA-256 vendor, dan buat paket rilis DMG & ZIP
 ```
 
 Untuk penandatanganan Developer ID dan notarisasi Apple:
@@ -117,7 +117,7 @@ Lihat catatan teknis dan matriks dukungan di [docs/RISET.md](docs/RISET.md), [do
 ### How It Works
 
 #### User Workflow
-1. Download `Rufus-1.4.zip` from [Releases](https://github.com/rizkyghofur/rufus_for_mac/releases), unzip, and drag `Rufus.app` to **Applications** (`/Applications`).
+1. Download `Rufus-1.4.dmg` from [Releases](https://github.com/rizkyghofur/rufus_for_mac/releases), open the disk image, and drag `Rufus.app` to **Applications** (`/Applications`). (`Rufus-1.4.zip` is also available.)
 2. Connect a USB drive (or enable *Include fixed USB disks* for external USB SSDs/HDDs) and select it. Internal macOS drives and virtual disks are never offered.
 3. Click **SELECT**, drag an image onto the window, or open the **Download ISO…** menu (or use the save button next to the device picker to back up a USB drive to `.vhd`/`.img`).
 4. Choose partition scheme, file system, and optional **Windows User Experience…** settings.
@@ -136,7 +136,7 @@ Zero Homebrew or SwiftPM dependencies required. Requires Xcode with macOS SDK (a
 ```sh
 ./test.sh    # Run all 38 XCTest cases (unit, virtual disk, integration & UI previews)
 ./build.sh   # Build Universal Release (arm64 + x86_64) and verify code signatures
-./rilis.sh   # Build, verify Vendor SHA-256 inputs, and generate release ZIP packages
+./rilis.sh   # Build, verify Vendor SHA-256 inputs, and generate release DMG & ZIP packages
 ```
 
 Optional Developer ID signing and Apple notarization:
