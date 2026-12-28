@@ -15,7 +15,20 @@ enum Boot {
         var args = ["-F", String(bits), "-S", String(part.sector), "-s", String(part.sectors), "-h", "255", "-u", "63",
                     "-o", String(part.startLBA), "-v", label]
         if cluster > 0 { args += ["-b", String(cluster)] }
-        try Tool.run("/sbin/newfs_msdos", args + [part.url.path])
+        // macOS 13-15 newfs_msdos queries DKIOCGETBASE via ioctl and rejects plain files.
+        // Attach the sparse staging file as a virtual raw disk so formatting works on macOS 13+.
+        let attach = ["attach", "-imagekey", "diskimage-class=CRawDiskImage", "-nomount", "-nobrowse", "-plist", part.url.path]
+        let entities = try Tool.plist(Tool.image, attach)["system-entities"] as? [[String: Any]]
+        guard let dev = entities?.compactMap({ $0["dev-entry"] as? String }).min(by: { $0.count < $1.count }),
+              dev.hasPrefix("/dev/disk") else { throw Transfer.mismatch }
+        do {
+            guard try Tool.info(dev)["VirtualOrPhysical"] as? String == "Virtual" else { throw Transfer.mismatch }
+            try Tool.run("/sbin/newfs_msdos", args + ["/dev/r" + dev.dropFirst(5)])
+        } catch {
+            _ = try? Tool.run(Tool.image, ["detach", dev])
+            throw error
+        }
+        try Tool.run(Tool.image, ["detach", dev])
         let boot = try RawFile(reading: part.url).read(at: 0, count: 512)
         let total = boot.number16(at: 19) == 0 ? boot.number32(at: 32) : boot.number16(at: 19)
         guard boot.number16(at: 11) == part.sector, total == part.sectors,
