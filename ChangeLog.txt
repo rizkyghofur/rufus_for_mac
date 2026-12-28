@@ -1,0 +1,42 @@
+o Version 1.4 (2026.12.28)
+    Add USB backup to read-only .vhd (fixed) and .img images with SHA-256 verification
+    Add DD write support for fixed/dynamic VHD images and single-image .zip archives
+    Add write-read fake-capacity check (unique per-sector pattern + full read-back verification)
+    Add UEFI Shell (pbatard) with automatic SHA-256 verification and Windows 10 to the ISO downloader
+    Add on-demand update manifest checker (#update) in Settings
+    Add FAT16 formatting and 4096-byte logical sector (4Kn) GPT support (including ReFS 3.14)
+    Add old BIOS compatibility fixes (extra 0xEA partition) and Rufus MBR BIOS ID selection (0x80-0x83)
+    Add Microsoft UEFI Secure Boot DBX revocation checks (PE/COFF Authenticode SHA-256 against bundled .efiauth2 lists)
+    Add automatic conversion and splitting of solid install.esd/WIM images into FAT32-compatible .swm parts
+    Add 6 UI languages (English, Bahasa Indonesia, Bahasa Melayu, Deutsch, Japanese, Simplified Chinese)
+    Add dedicated scrollbar-free About window and full-row clickable disclosure headers
+    Add optional Developer ID signing and Apple notarization hooks (SIGN_ID / NOTARY_PROFILE) and verified macOS DMG packaging in rilis.sh
+    Add English translations for docs/RISET.md and docs/WINDOWS.md under docs/en/
+    Verified with 38/38 XCTest cases passing on arm64 (0 failed, 0 skipped)
+
+o Version 1.3 (2026.12.28)
+    Add local ReFS 3.4, 3.7, and 3.14 formatting (4 KB and 64 KB clusters) via image-only macOS port of linux-refs 2.0.0-beta6
+    Add native Windows To Go creation on macOS from ISO, WIM, ESD, and split SWM using wimlib and hivex (offline SYSTEM and BCD hive patching without Windows PE)
+    Add full-disk ReFS partition transfer verification for GPT and MBR layouts (VBR, 3 SUPB superblocks, 2 CHKP checkpoints)
+    Verified with 28/28 XCTest cases passing (0 failed, 0 skipped)
+
+o Version 1.2 (2026.12.28)
+    Add UDF formatting across all 6 revisions (1.02 through 2.60) verified with fsck_udf -n
+    Add MS-DOS 8.0 boot media support via SHA-256 verified Microsoft diskcopy.dll
+    Add Windows UEFI CA 2023 (EFI_EX) bootloader extraction from boot.wim
+    Add built-in HTTPS ISO downloader with SHA-256 catalog checks (Ubuntu, Debian, direct HTTPS links)
+    Add Windows User Experience panel (LabConfig bypass, BypassNRO, local admin account, regional/timezone sync, BitLocker prevention, app policies, SkuSiPolicy, S Mode, InstallTo)
+    Verified with 27/27 XCTest cases passing (0 failed, 0 skipped)
+
+o Version 1.1 (2026.12.28)
+    Add isolated temporary sparse-file staging (BootMedia / MediaLayout) so helper tools never touch physical device nodes directly
+    Add NTFS + UEFI:NTFS dual-partition GPT/MBR installer support via bundled NTFS-3G and wimlib
+    Add Linux Live ext3 persistence and ext2/ext3/ext4 formatting via bundled e2fsprogs
+    Add offline FreeDOS 1.4, Syslinux 4.07 & 6.04-pre1, GNU GRUB 2.14 (i386-pc), and Grub4DOS 0.4.6a bootloaders verified in SeaBIOS/v86
+    Verified with 21/21 XCTest cases passing (0 failed, 0 skipped)
+
+o Version 1.0 (2026.12.27)
+    Initial native Swift macOS 13+ Universal (arm64 + x86_64) release
+    Add strict IOKit / Disk Arbitration USB whole-disk enumeration, Registry Entry ID locking, and least-privilege /usr/libexec/authopen raw writes
+    Add DD raw disk writing, GPT/FAT32 and MBR/exFAT formatting, UEFI ISO copy with split WIM support, and read-back verification
+    Verified with 11/11 XCTest cases passing on Apple Silicon (Xcode 27.3, Swift 6.4.4)

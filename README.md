@@ -3,6 +3,7 @@
 [![Platform](https://img.shields.io/badge/macOS-13%2B%20Universal%20(arm64%20%2B%20x86__64)-0A84FF)](https://github.com/rizkyghofur/rufus_for_mac/releases)
 [![Swift](https://img.shields.io/badge/Swift-Native%20AppKit%20%2F%20SwiftUI-F05138)](https://github.com/rizkyghofur/rufus_for_mac)
 [![Release](https://img.shields.io/badge/Version-1.4-28A745)](https://github.com/rizkyghofur/rufus_for_mac/releases/tag/v1.4)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE.txt)
 
 **[Bahasa Indonesia](#bahasa-indonesia)** · **[English](#english)**
 
@@ -74,7 +75,7 @@ Untuk penandatanganan Developer ID dan notarisasi Apple:
 SIGN_ID="Developer ID Application: ..." NOTARY_PROFILE="profil-notary" ./rilis.sh
 ```
 
-Lihat catatan teknis dan matriks dukungan di [docs/RISET.md](docs/RISET.md), [docs/WINDOWS.md](docs/WINDOWS.md), [Vendor/README.md](Vendor/README.md), dan [Rufus/Boot/NOTICE.txt](Rufus/Boot/NOTICE.txt).
+Lihat catatan teknis, riwayat perubahan, kebijakan keamanan, dan lisensi di [docs/RISET.md](docs/RISET.md), [docs/WINDOWS.md](docs/WINDOWS.md), [ChangeLog.txt](ChangeLog.txt), [SECURITY.md](SECURITY.md), [LICENSE.txt](LICENSE.txt), [Vendor/README.md](Vendor/README.md), dan [Rufus/Boot/NOTICE.txt](Rufus/Boot/NOTICE.txt).
 
 ---
 
@@ -144,7 +145,7 @@ Optional Developer ID signing and Apple notarization:
 SIGN_ID="Developer ID Application: ..." NOTARY_PROFILE="your-profile" ./rilis.sh
 ```
 
-See [docs/en/RESEARCH.md](docs/en/RESEARCH.md), [docs/en/WINDOWS.md](docs/en/WINDOWS.md), [Vendor/README.md](Vendor/README.md), and [Rufus/Boot/NOTICE.txt](Rufus/Boot/NOTICE.txt) for architecture notes, verification scope, and third-party notices.
+See [docs/en/RESEARCH.md](docs/en/RESEARCH.md), [docs/en/WINDOWS.md](docs/en/WINDOWS.md), [ChangeLog.txt](ChangeLog.txt), [SECURITY.md](SECURITY.md), [LICENSE.txt](LICENSE.txt), [Vendor/README.md](Vendor/README.md), and [Rufus/Boot/NOTICE.txt](Rufus/Boot/NOTICE.txt) for architecture notes, changelog, security policy, GPL-3.0 license, and third-party notices.
 
 ### Known Limitations
 
