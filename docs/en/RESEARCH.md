@@ -27,7 +27,7 @@ Re-validation does not make `diskutil` operations atomic. Do not swap devices du
 
 - 38 XCTest cases passed with 0 skipped (0 failed, 0 skipped) on `arm64`: 13 `BootTests`, 1 `PreviewTests`, 8 `ReleaseTests`, 12 `RufusTests`, and 4 `VirtualDiskTests`.
 - Newly automated features verified: USB backup to `.img` and `.vhd` (fixed), dynamic `.vhd` expansion with partial bitmaps, single-image `.zip` extraction with size bounds, *write-read* fake-capacity detection (including simulated wrap-around, silent write drop on 4096-byte sectors, and cancellation), GitHub release parser for UEFI Shell + `#update` manifest, FAT16 + `fsck_msdos -n`, 4Kn (4096-byte sector) GPT layouts for FAT16/ext4/UDF/ReFS 3.14, old BIOS compatibility fixes (`0xEA`) + Rufus MBR BIOS ID (`0x81`), parser for 4 Microsoft UEFI DBX revocation lists (`.efiauth2`: 291 x64, 22 arm64, 47 ia32, 16 arm) & PE Authenticode SHA-256 hashing, splitting solid `install.esd` into `.swm` for FAT32, and 6 UI languages (`id`, `en`, `ms`, `de`, `ja`, `zh-Hans`).
-- Apple notarization (`SIGN_ID` + `NOTARY_PROFILE` in `build.sh`/`rilis.sh`) has not been run yet because no `Developer ID Application` certificate is configured. Physical UEFI/Windows To Go boot and real-Windows ReFS read/write checks still require physical hardware.
+- Apple notarization (`SIGN_ID` + `NOTARY_PROFILE` in `build.sh`/`release.sh`) has not been run yet because no `Developer ID Application` certificate is configured. Physical UEFI/Windows To Go boot and real-Windows ReFS read/write checks still require physical hardware.
 
 ## Version 1.3 Testing
 

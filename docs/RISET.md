@@ -27,7 +27,7 @@ Pemeriksaan ulang tidak membuat operasi diskutil atomik. Jangan menukar perangka
 
 - 38 tes XCTest lulus tanpa tes dilewati (0 gagal, 0 dilewati) pada arsitektur `arm64`: 13 `BootTests`, 1 `PreviewTests`, 8 `ReleaseTests`, 12 `RufusTests`, dan 4 `VirtualDiskTests`.
 - Fitur baru yang teruji otomatis: simpan USB ke `.img` dan `.vhd` (fixed), ekspansi `.vhd` dynamic dengan bitmap parsial, dekompresi `.zip` satu image dengan batas ukuran, uji kapasitas palsu *write-read* (termasuk simulasi *wrap-around*, *silent drop* pada sektor 4096-byte, dan pembatalan), parser rilis GitHub UEFI Shell + manifest `#update`, FAT16 + `fsck_msdos -n`, skema GPT 4Kn (4096-byte) untuk FAT16/ext4/UDF/ReFS 3.14, perbaikan BIOS lama (`0xEA`) + Rufus MBR BIOS ID (`0x81`), parser 4 daftar cabut Microsoft UEFI DBX (`.efiauth2`: 291 x64, 22 arm64, 47 ia32, 16 arm) & hash PE Authenticode SHA-256, pemecahan `install.esd` solid menjadi `.swm` untuk FAT32, serta 6 bahasa antarmuka (`id`, `en`, `ms`, `de`, `ja`, `zh-Hans`).
-- Notarisasi Apple (`SIGN_ID` + `NOTARY_PROFILE` di `build.sh`/`rilis.sh`) belum dijalankan karena belum ada sertifikat `Developer ID Application`. Boot fisik UEFI/Windows To Go dan uji baca/tulis ReFS di Windows nyata tetap memerlukan perangkat fisik.
+- Notarisasi Apple (`SIGN_ID` + `NOTARY_PROFILE` di `build.sh`/`release.sh`) belum dijalankan karena belum ada sertifikat `Developer ID Application`. Boot fisik UEFI/Windows To Go dan uji baca/tulis ReFS di Windows nyata tetap memerlukan perangkat fisik.
 
 ## Pengujian versi 1.3
 

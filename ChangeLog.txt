@@ -10,7 +10,7 @@ o Version 1.4 (2026.12.28)
     Add automatic conversion and splitting of solid install.esd/WIM images into FAT32-compatible .swm parts
     Add 6 UI languages (English, Bahasa Indonesia, Bahasa Melayu, Deutsch, Japanese, Simplified Chinese)
     Add dedicated scrollbar-free About window and full-row clickable disclosure headers
-    Add optional Developer ID signing and Apple notarization hooks (SIGN_ID / NOTARY_PROFILE) and verified macOS DMG packaging in rilis.sh
+    Add optional Developer ID signing and Apple notarization hooks (SIGN_ID / NOTARY_PROFILE) and verified macOS DMG packaging in release.sh
     Add English translations for docs/RISET.md and docs/WINDOWS.md under docs/en/
     Verified with 38/38 XCTest cases passing on arm64 (0 failed, 0 skipped)
 

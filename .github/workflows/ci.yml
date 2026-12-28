@@ -36,3 +36,6 @@ jobs:
 
       - name: Build Universal Release & verify signatures
         run: ./build.sh
+
+      - name: Package & verify DMG and source archives
+        run: ./release.sh --no-build

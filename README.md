@@ -67,12 +67,12 @@ Tidak memerlukan Homebrew maupun dependensi SwiftPM. Membutuhkan Xcode dengan SD
 ```sh
 ./test.sh    # Menjalankan seluruh 38 tes XCTest (unit, disk virtual, integrasi & preview)
 ./build.sh   # Build Release Universal (arm64 + x86_64) dan verifikasi codesign
-./rilis.sh   # Build, verifikasi SHA-256 vendor, dan buat paket rilis DMG & ZIP
+./release.sh # Build, verifikasi SHA-256 vendor, dan buat paket rilis DMG & ZIP
 ```
 
 Untuk penandatanganan Developer ID dan notarisasi Apple:
 ```sh
-SIGN_ID="Developer ID Application: ..." NOTARY_PROFILE="profil-notary" ./rilis.sh
+SIGN_ID="Developer ID Application: ..." NOTARY_PROFILE="profil-notary" ./release.sh
 ```
 
 Lihat catatan teknis, riwayat perubahan, panduan kontribusi, kebijakan keamanan, dan lisensi di [docs/RISET.md](docs/RISET.md), [docs/WINDOWS.md](docs/WINDOWS.md), [ChangeLog.txt](ChangeLog.txt), [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [LICENSE.txt](LICENSE.txt), [Vendor/README.md](Vendor/README.md), dan [Rufus/Boot/NOTICE.txt](Rufus/Boot/NOTICE.txt).
@@ -137,12 +137,12 @@ Zero Homebrew or SwiftPM dependencies required. Requires Xcode with macOS SDK (a
 ```sh
 ./test.sh    # Run all 38 XCTest cases (unit, virtual disk, integration & UI previews)
 ./build.sh   # Build Universal Release (arm64 + x86_64) and verify code signatures
-./rilis.sh   # Build, verify Vendor SHA-256 inputs, and generate release DMG & ZIP packages
+./release.sh # Build, verify Vendor SHA-256 inputs, and generate release DMG & ZIP packages
 ```
 
 Optional Developer ID signing and Apple notarization:
 ```sh
-SIGN_ID="Developer ID Application: ..." NOTARY_PROFILE="your-profile" ./rilis.sh
+SIGN_ID="Developer ID Application: ..." NOTARY_PROFILE="your-profile" ./release.sh
 ```
 
 See [docs/en/RESEARCH.md](docs/en/RESEARCH.md), [docs/en/WINDOWS.md](docs/en/WINDOWS.md), [ChangeLog.txt](ChangeLog.txt), [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [LICENSE.txt](LICENSE.txt), [Vendor/README.md](Vendor/README.md), and [Rufus/Boot/NOTICE.txt](Rufus/Boot/NOTICE.txt) for architecture notes, changelog, contributing guide, security policy, GPL-3.0 license, and third-party notices.

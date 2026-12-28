@@ -1,14 +1,14 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
-if [ "${1:-}" != "--tanpa-build" ]; then ./build.sh; fi
+if [ "${1:-}" != "--no-build" ] && [ "${1:-}" != "--tanpa-build" ]; then ./build.sh; fi
 APP=build/Release/Rufus.app
 lipo "$APP/Contents/MacOS/Rufus" -verify_arch arm64
 lipo "$APP/Contents/MacOS/Rufus" -verify_arch x86_64
 codesign --verify --strict --deep "$APP"
-VERSI=$(plutil -extract CFBundleShortVersionString raw "$APP/Contents/Info.plist")
-ZIP="landing/Rufus-$VERSI.zip"
-DMG="landing/Rufus-$VERSI.dmg"
+VERSION=$(plutil -extract CFBundleShortVersionString raw "$APP/Contents/Info.plist")
+ZIP="landing/Rufus-$VERSION.zip"
+DMG="landing/Rufus-$VERSION.dmg"
 mkdir -p landing
 TEMP=$(mktemp -d "$PWD/build/package.XXXXXXXX")
 MNT=$(mktemp -d "${TMPDIR:-/tmp}/rufus-dmg.XXXXXXXX")
@@ -40,7 +40,7 @@ mkdir -p "$TEMP/dmg"
 ditto "$TEMP/check/Rufus.app" "$TEMP/dmg/Rufus.app"
 ln -s /Applications "$TEMP/dmg/Applications"
 cp "$TEMP/check/Rufus.app/Contents/Resources/AppIcon.icns" "$TEMP/dmg/.VolumeIcon.icns"
-hdiutil create -volname "Rufus for Mac $VERSI" -srcfolder "$TEMP/dmg" -fs HFS+ -format UDRW -ov "$TEMP/rw.dmg" >/dev/null
+hdiutil create -volname "Rufus for Mac $VERSION" -srcfolder "$TEMP/dmg" -fs HFS+ -format UDRW -ov "$TEMP/rw.dmg" >/dev/null
 hdiutil attach -nobrowse -readwrite -mountpoint "$MNT" "$TEMP/rw.dmg" >/dev/null
 if command -v SetFile >/dev/null 2>&1; then
     SetFile -a V "$MNT/.VolumeIcon.icns"
@@ -61,37 +61,42 @@ lipo "$MNT/Rufus.app/Contents/MacOS/Rufus" -verify_arch arm64
 lipo "$MNT/Rufus.app/Contents/MacOS/Rufus" -verify_arch x86_64
 hdiutil detach "$MNT" >/dev/null || { sleep 1; hdiutil detach -force "$MNT" >/dev/null; }
 (cd Vendor && shasum -a 256 -c SHA256SUMS)
-SIDIK=$(shasum -a 256 "$TEMP/archive.zip" | cut -d' ' -f1)
+SHA=$(shasum -a 256 "$TEMP/archive.zip" | cut -d' ' -f1)
 KB=$((($(wc -c < "$TEMP/archive.zip") + 500) / 1000))
-DMG_SIDIK=$(shasum -a 256 "$TEMP/installer.dmg" | cut -d' ' -f1)
+DMG_SHA=$(shasum -a 256 "$TEMP/installer.dmg" | cut -d' ' -f1)
 DMG_KB=$((($(wc -c < "$TEMP/installer.dmg") + 500) / 1000))
-export VERSI SIDIK KB
-perl -pe '
-  s/("version": ")[\d.]+/$1$ENV{VERSI}/g;
-  s/("softwareVersion": ")[\d.]+/$1$ENV{VERSI}/g;
-  s/(Rufus-)[\d.]+(?=(?:-Source)?\.zip)/$1$ENV{VERSI}/g;
-  s/(class="ver">)[\d.]+/$1$ENV{VERSI}/g;
-  s/("fileSize": "|white-space:nowrap">|\()\d+ KB\b/$1$ENV{KB} KB/g;
-  s/[0-9a-f]{64}/$ENV{SIDIK}/g;
-' landing/index.html > "$TEMP/index.html"
-grep -Fq "$SIDIK" "$TEMP/index.html"
-grep -Fq "Rufus-$VERSI.zip" "$TEMP/index.html"
-grep -Fq "Rufus-$VERSI-Source.zip" "$TEMP/index.html"
-grep -Fq "$KB KB" "$TEMP/index.html"
-grep -Fq "4 KB" "$TEMP/index.html"
-grep -Fq "64 KB" "$TEMP/index.html"
 src="$TEMP/rufus"
-mkdir -p "$src/landing"
+mkdir -p "$src"
 export COPYFILE_DISABLE=1
 cp -R .gitignore .github ChangeLog.txt LICENSE.txt *.md *.sh docs Rufus RufusTests Rufus.xcodeproj Vendor "$src/"
-cp "$TEMP/index.html" landing/*.png "$src/landing/"
+if [ -f landing/index.html ]; then
+    export VERSION SHA KB
+    perl -pe '
+      s/("version": ")[\d.]+/$1$ENV{VERSION}/g;
+      s/("softwareVersion": ")[\d.]+/$1$ENV{VERSION}/g;
+      s/(Rufus-)[\d.]+(?=(?:-Source)?\.zip)/$1$ENV{VERSION}/g;
+      s/(class="ver">)[\d.]+/$1$ENV{VERSION}/g;
+      s/("fileSize": "|white-space:nowrap">|\()\d+ KB\b/$1$ENV{KB} KB/g;
+      s/[0-9a-f]{64}/$ENV{SHA}/g;
+    ' landing/index.html > "$TEMP/index.html"
+    grep -Fq "$SHA" "$TEMP/index.html"
+    grep -Fq "Rufus-$VERSION.zip" "$TEMP/index.html"
+    grep -Fq "Rufus-$VERSION-Source.zip" "$TEMP/index.html"
+    grep -Fq "$KB KB" "$TEMP/index.html"
+    grep -Fq "4 KB" "$TEMP/index.html"
+    grep -Fq "64 KB" "$TEMP/index.html"
+    mkdir -p "$src/landing"
+    cp "$TEMP/index.html" landing/*.png "$src/landing/"
+fi
 (cd "$TEMP" && zip -qr source.zip rufus -x "*/xcuserdata/*" "*/.DS_Store" "*/._*" "*/xcdebugger/*" && unzip -tq source.zip)
-mv "$TEMP/source.zip" "landing/Rufus-$VERSI-Source.zip"
+mv "$TEMP/source.zip" "landing/Rufus-$VERSION-Source.zip"
 mv "$TEMP/archive.zip" "$ZIP"
 mv "$TEMP/installer.dmg" "$DMG"
-mv "$TEMP/index.html" landing/index.html
-(cd landing && zip -q "$TEMP/web.zip" index.html *.png "Rufus-$VERSI.dmg" "Rufus-$VERSI.zip" "Rufus-$VERSI-Source.zip")
-unzip -tq "$TEMP/web.zip"
-mv "$TEMP/web.zip" "build/Rufus-$VERSI-Web.zip"
-echo "$DMG ($DMG_KB KB)  SHA-256 $DMG_SIDIK"
-echo "$ZIP ($KB KB)  SHA-256 $SIDIK"
+if [ -f "$TEMP/index.html" ]; then
+    mv "$TEMP/index.html" landing/index.html
+    (cd landing && zip -q "$TEMP/web.zip" index.html *.png "Rufus-$VERSION.dmg" "Rufus-$VERSION.zip" "Rufus-$VERSION-Source.zip")
+    unzip -tq "$TEMP/web.zip"
+    mv "$TEMP/web.zip" "build/Rufus-$VERSION-Web.zip"
+fi
+echo "$DMG ($DMG_KB KB)  SHA-256 $DMG_SHA"
+echo "$ZIP ($KB KB)  SHA-256 $SHA"

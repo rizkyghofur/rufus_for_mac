@@ -25,7 +25,7 @@ Thank you for your interest in contributing to **Rufus for Mac**!
    ```
 4. If your change affects packaging or release assets, also verify:
    ```sh
-   ./rilis.sh --tanpa-build
+   ./release.sh --no-build
    ```
 
 ### Safety & Testing Guidelines
@@ -62,7 +62,7 @@ Terima kasih atas minat Anda untuk berkontribusi di **Rufus for Mac**!
    ```
 4. Jika perubahan menyentuh skrip paket/rilis, verifikasi juga:
    ```sh
-   ./rilis.sh --tanpa-build
+   ./release.sh --no-build
    ```
 
 ### Pedoman Keamanan & Pengujian
