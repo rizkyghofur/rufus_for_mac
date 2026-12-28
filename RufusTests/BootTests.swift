@@ -342,6 +342,56 @@ final class BootTests: TempCase {
         XCTAssertEqual(try RawFile(reading: refs4k.first.url).read(at: refs4k.first.length - 4096, count: 512), vbr)
     }
 
+    func testExFATNeverFallsThroughToNTFS() throws {
+        var o = Options()
+        o.choose(.format)
+        o.scheme = "MBR"
+        o.oldBIOS = true
+        o.rufusMBR = true
+        o.biosID = 0x82
+        o.fs = "ExFAT"
+        XCTAssertFalse(o.staged || o.oldBIOS || o.rufusMBR)
+        XCTAssertEqual(o.biosID,0x80)
+        try o.check(256 << 20)
+        for key in [\Options.oldBIOS,\Options.rufusMBR] {
+            var invalid = o
+            invalid[keyPath:key] = true
+            XCTAssertThrowsError(try invalid.check(256 << 20))
+            let work = root.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at:work,withIntermediateDirectories:false)
+            XCTAssertThrowsError(try BootMedia(settings:invalid,temp:work,size:256<<20) { _,_ in }.prepare(from:nil))
+        }
+    }
+
+    func testNTFSInstallerOn4Kn() throws {
+        var o = Options()
+        o.choose(.uefi)
+        o.fs = "NTFS"
+        o.image = try DiskImage(make("test.iso",Data(count:2048)))
+        _ = try make("source/efi/boot/bootx64.efi",Data("testEFI".utf8))
+        let size = 512 << 20
+        try o.check(size)
+        let layout = try BootMedia(settings:o,temp:root,size:size,sector:4096) { _,_ in }
+            .prepare(from:root.appendingPathComponent("source"))
+        let esp = try XCTUnwrap(layout.second)
+        XCTAssertEqual(esp.kind,0xef)
+        let disk = try make("4kn-installer.img",Data())
+        let out = try FileHandle(forUpdating:disk)
+        try out.truncate(atOffset:UInt64(size))
+        try layout.transfer(to:out.fileDescriptor,verify:true) { _,_ in }
+        try out.close()
+        let image = try RawFile(reading:disk)
+        let entry = try image.read(at:8192+128,count:128)
+        XCTAssertEqual(entry.number64(at:32),esp.startLBA)
+        XCTAssertEqual(entry.number64(at:40),esp.end / 4096 - 1)
+        let fat = try image.read(at:esp.offset,count:512)
+        XCTAssertEqual(fat.number16(at:11),4096)
+        XCTAssertEqual(fat.number16(at:19),esp.sectors)
+        let ntfs = try image.read(at:layout.first.offset,count:512)
+        XCTAssertEqual(ntfs.number16(at:11),4096)
+        try Tool.run("/sbin/fsck_msdos",["-n",esp.url.path])
+    }
+
     func testOldBIOSAndRufusMBR() throws {
         var o = Options()
         o.choose(.dos)
@@ -403,6 +453,9 @@ final class BootTests: TempCase {
         XCTAssertEqual(report.loaders, ["efi/boot/bootx64.efi"])
         XCTAssertEqual(report.unsigned, ["efi/boot/bootx64.efi"])
         XCTAssertTrue(report.revoked.isEmpty)
+        XCTAssertFalse(report.incomplete)
+        _ = try make("uefi-iso/EFI/BOOT/BOOTAA64.EFI",Data(count:12))
+        XCTAssertTrue(UEFIVerify.inspect(root:isoRoot).incomplete)
     }
 
     func testSolidESDSplitForFAT32() throws {

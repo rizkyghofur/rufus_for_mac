@@ -103,6 +103,10 @@ final class VirtualDiskTests: TempCase {
         try target.validate()
         XCTAssertFalse(steps.isEmpty)
         let info = try Tool.info(target.node)
+        if options.fs == "ExFAT" {
+            let part = try Tool.info(target.node + "s1")
+            XCTAssertEqual(part["FilesystemType"] as? String,"exfat")
+        }
         XCTAssertEqual(info["Content"] as? String, options.scheme == "GPT" ? "GUID_partition_scheme" : "FDisk_partition_scheme")
     }
 }

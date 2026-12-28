@@ -1,6 +1,6 @@
 **Bahasa Indonesia** · [English](en/WINDOWS.md)
 
-# Dukungan Windows di Rufus for Mac 1.4
+# Dukungan Windows di Rufus for Mac 1.5
 
 Acuan implementasi adalah [Rufus 4.16](https://github.com/pbatard/rufus/tree/v4.16), khususnya [pemilihan opsi](https://github.com/pbatard/rufus/blob/v4.16/src/rufus.c) dan [Windows User Experience](https://github.com/pbatard/rufus/blob/v4.16/src/wue.c). Panel Swift menyediakan kelompok pengaturan di bawah ini. Pilihan diterapkan ke salinan pada media tujuan, bukan ke ISO sumber.
 

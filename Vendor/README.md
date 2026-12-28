@@ -45,3 +45,7 @@ The rebuild script compiles the macOS helper binaries and copies the bundled fir
 
 - `refs.tgz` tracks [linux-refs v2.0.0-beta6](https://github.com/nvaert1986/linux-refs/releases/tag/v2.0.0-beta6). `refs-darwin.patch` restricts targets to empty regular files, preserves identity/locking checks, and adapts `fsync`, `arc4random_buf`, and Darwin's `qsort_r` argument order. `mkfs.refs` runs as a separate subprocess with strict built-in validation.
 - `hive.tgz` tracks [hivex 1.3.26](https://download.libguestfs.org/hivex/hivex-1.3.26.tar.gz). `build-hive.sh` builds `wtg-hive` statically against `hivex` and `libntfs-3g`. BCD partition layout references [BCD-SYS](https://github.com/jpz4085/BCD-SYS). `RufusTests/MockHive` derives from hivex's `images/minimal` test fixture with synthetic `Objects`, `Select`, and `ControlSet002` keys for automated tests only.
+
+## Citra UEFI 4Kn versi 1.5
+
+`uefi-4kn.py` mengemas ulang citra FAT12 UEFI:NTFS dari Rufus 4.16. Skrip hanya memproses sumber dengan SHA-256 yang sudah ditentukan. Alokasi asli 2 KiB disusun ulang menjadi klaster 4 KiB dengan mempertahankan nama, direktori dan berkas EFI. Skrip rilis membuat ulang citra dari sumber terpaket, mencocokkan semua byte dan menjalankan fsck_msdos. Python 3 hanya dipakai saat pembuatan paket.

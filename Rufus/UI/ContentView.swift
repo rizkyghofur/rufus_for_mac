@@ -31,7 +31,7 @@ struct ContentView: View {
     var body: some View {
         VStack(spacing: 0) {
             form
-                .disabled(model.busy || model.inspecting || model.dbx == .checking)
+                .disabled(model.busy || model.inspecting || model.checkingDBX)
                 .padding(.horizontal, 18)
             footer
         }
@@ -41,7 +41,7 @@ struct ContentView: View {
         .background(Color(nsColor: .windowBackgroundColor))
         .overlay { if targeted { RoundedRectangle(cornerRadius: 9).stroke(Color.accentColor, lineWidth: 3) } }
         .dropDestination(for: URL.self) { urls, _ in
-            guard !model.busy, !model.inspecting, model.dbx != .checking, let url = urls.first else { return false }
+            guard !model.busy, !model.inspecting, !model.checkingDBX, let url = urls.first else { return false }
             model.select(url)
             return true
         } isTargeted: { targeted = $0 }
@@ -404,7 +404,7 @@ struct ContentView: View {
     }
 
     private var status: String {
-        if model.dbx == .checking { return tr("Checking Secure Boot DBX…", "Memeriksa Secure Boot DBX…") }
+        if model.checkingDBX { return tr("Checking Secure Boot DBX…", "Memeriksa Secure Boot DBX…") }
         if model.inspecting { return tr("Reading Windows editions…", "Membaca edisi Windows…") }
         if model.stopping { return tr("Stopping…", "Menghentikan…") }
         if model.phase.isEmpty { return tr("READY", "SIAP") }

@@ -1,6 +1,6 @@
 [Bahasa Indonesia](../WINDOWS.md) · **English**
 
-# Windows Support in Rufus for Mac 1.4
+# Windows Support in Rufus for Mac 1.5
 
 The implementation reference is [Rufus 4.16](https://github.com/pbatard/rufus/tree/v4.16), specifically [option selection](https://github.com/pbatard/rufus/blob/v4.16/src/rufus.c) and [Windows User Experience](https://github.com/pbatard/rufus/blob/v4.16/src/wue.c). The Swift panel exposes the option groups below. Choices are applied to the copy written onto the destination media, never to the source ISO.
 

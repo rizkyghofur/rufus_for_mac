@@ -8,6 +8,7 @@ enum UEFIVerify {
         var loaders: [String] = []
         var revoked: [String] = []
         var unsigned: [String] = []
+        var incomplete = false
     }
 
     static let sha256SignatureGUID: [UInt8] = [
@@ -54,6 +55,7 @@ enum UEFIVerify {
         guard magic == 0x10b || magic == 0x20b else { throw Transfer.mismatch }
         let checksumOff = opt + 64
         let dataDirOffset = magic == 0x20b ? 112 : 96
+        guard optSize >= dataDirOffset else { throw Transfer.mismatch }
         let rvaCount = data.number32(at: opt + dataDirOffset - 4)
         let certDirOff = opt + dataDirOffset + 4 * 8
         let hasCertDir = rvaCount > 4 && certDirOff + 8 <= opt + optSize
@@ -109,16 +111,25 @@ enum UEFIVerify {
         }
     }
 
+    static func inspectImage(_ url: URL) throws -> Report {
+        let image = try Attachment(url,mount:true)
+        defer { withExtendedLifetime(image) {} }
+        guard let root = image.folder else { throw Installer.invalid }
+        return inspect(root:root)
+    }
+
     static func inspect(root: URL) -> Report {
         var report = Report()
         let candidates = ["efi/boot/bootx64.efi", "efi/boot/bootaa64.efi", "efi/boot/bootia32.efi", "efi/boot/bootarm.efi"]
         var cache: [String: Set<Data>] = [:]
         for rel in candidates {
-            guard let file = try? WindowsToGo.find(rel, in: root),
-                  let raw = try? Data(contentsOf: file),
-                  raw.count <= 32 << 20 else { continue }
+            guard let file = try? WindowsToGo.find(rel, in: root) else { continue }
             report.loaders.append(rel)
-            guard let info = try? authenticodeSHA256(of: Array(raw)) else { continue }
+            guard let raw = try? RawFile(reading:file), raw.length <= 32 << 20,
+                  let info = try? authenticodeSHA256(of:raw.read(at:0,count:raw.length)) else {
+                report.incomplete = true
+                continue
+            }
             if !info.signed { report.unsigned.append(rel) }
             if let dbxFile = dbxName(for: info.machine) {
                 let revoked: Set<Data>
@@ -128,10 +139,11 @@ enum UEFIVerify {
                     cache[dbxFile] = parsed
                     revoked = parsed
                 } else {
-                    revoked = []
+                    report.incomplete = true
+                    continue
                 }
                 if revoked.contains(info.digest) { report.revoked.append(rel) }
-            }
+            } else { report.incomplete = true }
         }
         return report
     }

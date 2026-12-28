@@ -10,7 +10,6 @@ struct Installer {
     }
 
     private(set) var answer: Data?
-    private(set) var uefiReport = UEFIVerify.Report()
     var directories: [String] = []
     var files: [Item] = []
     var size: Int { files.reduce(0) { $0 + $1.size } }
@@ -110,7 +109,6 @@ struct Installer {
             throw BurnError(tr("No UEFI boot file. Use DD only for a disk image.",
                                "File boot UEFI tidak ditemukan. Gunakan DD hanya untuk image disk."))
         }
-        uefiReport = UEFIVerify.inspect(root: root)
     }
 
     static var invalid: BurnError {

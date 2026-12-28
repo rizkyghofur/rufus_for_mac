@@ -199,6 +199,33 @@ final class ReleaseTests: TempCase {
         XCTAssertThrowsError(try ISOChoice.githubRelease(badHost, suffix: "-RELEASE.iso"))
     }
 
+    @MainActor func testDBXBeforeConfirmation() async throws {
+        let iso = try make("sample.iso",Data(count:2048))
+        for failed in [false,true] {
+            let gate = DispatchSemaphore(value:0)
+            let model = Model { _ in
+                guard gate.wait(timeout:.now()+5) == .success, !failed else { throw Installer.invalid }
+                return UEFIVerify.Report(revoked:["efi/boot/bootx64.efi"])
+            }
+            model.drives = [Drive(name:"Test USB",node:"disk99",id:1,size:8<<30,sector:512)]
+            model.selected = 1
+            model.select(iso)
+            XCTAssertEqual(model.dbx,.checking)
+            XCTAssertFalse(model.ready)
+            gate.signal()
+            for _ in 0..<200 where model.dbx == .checking {
+                try await Task.sleep(nanoseconds:10_000_000)
+            }
+            XCTAssertTrue(model.ready)
+            XCTAssertFalse(model.dbxWarning.isEmpty)
+            if failed { XCTAssertEqual(model.dbx,.unavailable) }
+            else { XCTAssertTrue(model.dbxWarning.contains("bootx64.efi")) }
+            model.select(try make("next.img",Data(count:2048)))
+            XCTAssertEqual(model.dbx,.idle)
+            XCTAssertTrue(model.dbxWarning.isEmpty)
+        }
+    }
+
     func testAppUpdateManifest() throws {
         let sha = String(repeating: "a", count: 64)
         let page = Data("""

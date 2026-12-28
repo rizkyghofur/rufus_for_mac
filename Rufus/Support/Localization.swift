@@ -34,6 +34,11 @@ enum AppLanguage {
 
     private static let tables: [String: [String: String]] = [
         "ms": [
+            "Checking Secure Boot DBX…": "Menyemak Secure Boot DBX…",
+            "The Secure Boot DBX check could not be completed for this ISO.": "Semakan Secure Boot DBX untuk ISO ini tidak lengkap.",
+            "Revoked EFI bootloader in the source ISO": "Pemuat but EFI yang dibatalkan dalam ISO sumber",
+            "Verifying backup": "Mengesahkan sandaran",
+            "Use IMG for drives over 2 TiB.": "Gunakan IMG untuk pemacu melebihi 2 TiB.",
             "Drive Properties": "Sifat Pemacu",
             "Device": "Peranti",
             "No removable USB drive": "Tiada pemacu USB boleh tanggal",
@@ -92,6 +97,11 @@ enum AppLanguage {
             "Saved": "Disimpan"
         ],
         "de": [
+            "Checking Secure Boot DBX…": "Secure Boot DBX wird geprüft…",
+            "The Secure Boot DBX check could not be completed for this ISO.": "Die Secure-Boot-DBX-Prüfung für diese ISO ist unvollständig.",
+            "Revoked EFI bootloader in the source ISO": "Gesperrter EFI-Bootloader in der Quell-ISO",
+            "Verifying backup": "Sicherung prüfen",
+            "Use IMG for drives over 2 TiB.": "Für Laufwerke über 2 TiB IMG verwenden.",
             "Drive Properties": "Laufwerkseigenschaften",
             "Device": "Laufwerk",
             "No removable USB drive": "Kein USB-Wechseldatenträger",
@@ -150,6 +160,11 @@ enum AppLanguage {
             "Saved": "Gespeichert"
         ],
         "ja": [
+            "Checking Secure Boot DBX…": "Secure Boot DBX を確認中…",
+            "The Secure Boot DBX check could not be completed for this ISO.": "この ISO の Secure Boot DBX の確認を完了できませんでした。",
+            "Revoked EFI bootloader in the source ISO": "元の ISO 内の失効した EFI ブートローダー",
+            "Verifying backup": "バックアップを検証中",
+            "Use IMG for drives over 2 TiB.": "2 TiB を超えるドライブには IMG を使用してください。",
             "Drive Properties": "ドライブのプロパティ",
             "Device": "デバイス",
             "No removable USB drive": "USBドライブが見つかりません",
@@ -208,6 +223,11 @@ enum AppLanguage {
             "Saved": "保存完了"
         ],
         "zh-Hans": [
+            "Checking Secure Boot DBX…": "正在检查安全启动 DBX…",
+            "The Secure Boot DBX check could not be completed for this ISO.": "此 ISO 的安全启动 DBX 检查未完成。",
+            "Revoked EFI bootloader in the source ISO": "源 ISO 中已吊销的 EFI 引导加载程序",
+            "Verifying backup": "正在验证备份",
+            "Use IMG for drives over 2 TiB.": "大于 2 TiB 的驱动器请使用 IMG。",
             "Drive Properties": "驱动器属性",
             "Device": "设备",
             "No removable USB drive": "未检测到可移动 USB 设备",

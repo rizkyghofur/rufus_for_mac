@@ -24,7 +24,7 @@ body:
     id: app_version
     attributes:
       label: Rufus for Mac version
-      placeholder: e.g. 1.4 (build 5)
+      placeholder: e.g. 1.5 (build 6)
     validations:
       required: true
 

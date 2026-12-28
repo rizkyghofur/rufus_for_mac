@@ -23,6 +23,12 @@ Pemeriksaan ulang tidak membuat operasi diskutil atomik. Jangan menukar perangka
 - Uji Linux hybrid dengan DD, verifikasi checksum di komputer terpisah dan masuk ke menu boot. Jangan lanjut instalasi ke disk sistem saat hanya menguji boot.
 - Uji pembatalan, perangkat penuh, ganti perangkat sebelum konfirmasi dan kegagalan tulis. Catat kode kesalahan tanpa mengirim nama file atau nomor seri.
 
+## Pengujian versi 1.5
+
+- Paket uji berisi 42 tes. Kasus baru meliputi pemilihan exFAT dengan MBR, VHD dinamis yang rusak, perubahan data dan footer saat verifikasi cadangan, penundaan atau kegagalan pemeriksaan DBX, serta installer NTFS pada GPT 4Kn.
+- Pemeriksaan FAT12 pada citra EFI 4Kn menggunakan fsck_msdos. Perbandingan isi kedua citra menemukan 16 berkas identik. Ini belum membuktikan kompatibilitas firmware PC fisik.
+- Versi ini membaca ulang IMG dan VHD dari deskriptor berkas sementara sebelum mengganti nama. Format VHD dibatasi sampai 2 TiB. Gunakan IMG untuk disk yang lebih besar.
+
 ## Pengujian versi 1.4
 
 - 38 tes XCTest lulus tanpa tes dilewati (0 gagal, 0 dilewati) pada arsitektur `arm64`: 13 `BootTests`, 1 `PreviewTests`, 8 `ReleaseTests`, 12 `RufusTests`, dan 4 `VirtualDiskTests`.

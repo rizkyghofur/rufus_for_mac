@@ -150,7 +150,7 @@ final class RufusTests: TempCase {
 
         let imgOut = root.appendingPathComponent("backup.img")
         FileManager.default.createFile(atPath: imgOut.path, contents: nil)
-        let imgHandle = try FileHandle(forWritingTo: imgOut)
+        let imgHandle = try FileHandle(forUpdating: imgOut)
         let imgHash = try Transfer.save(disk: input.fileDescriptor, to: imgHandle.fileDescriptor, size: raw.count, sector: 512, vhd: false) { _ in }
         try imgHandle.close()
         XCTAssertEqual(try Data(contentsOf: imgOut), raw)
@@ -158,7 +158,7 @@ final class RufusTests: TempCase {
 
         let vhdOut = root.appendingPathComponent("backup.vhd")
         FileManager.default.createFile(atPath: vhdOut.path, contents: nil)
-        let vhdHandle = try FileHandle(forWritingTo: vhdOut)
+        let vhdHandle = try FileHandle(forUpdating: vhdOut)
         let vhdHash = try Transfer.save(disk: input.fileDescriptor, to: vhdHandle.fileDescriptor, size: raw.count, sector: 512, vhd: true) { _ in }
         try vhdHandle.close()
         let vhdData = try Data(contentsOf: vhdOut)
@@ -184,6 +184,31 @@ final class RufusTests: TempCase {
         VHD.putBE(&diff, UInt64(sum), at: base + 64, count: 4)
         let diffUrl = try make("diff.vhd", Data(diff))
         XCTAssertThrowsError(try DiskImage(diffUrl))
+    }
+
+    func testBackupReadbackRejectsCorruption() throws {
+        let size = 2 << 20
+        let input = try FileHandle(forReadingFrom:make("src.img",Data(repeating:19,count:size)))
+        defer { try? input.close() }
+        for vhd in [false,true] {
+            let output = try FileHandle(forUpdating:make(vhd ? "bad.vhd" : "bad.img",Data()))
+            defer { try? output.close() }
+            var changed = false
+            XCTAssertThrowsError(try Transfer.save(disk:input.fileDescriptor,to:output.fileDescriptor,
+                                                   size:size,sector:512,vhd:vhd) { progress in
+                if progress == 0.5 {
+                    // Change an already flushed byte in the data or VHD footer.
+                    try output.seek(toOffset:vhd ? UInt64(size) : 0)
+                    try output.write(contentsOf:Data([1]))
+                    changed = true
+                }
+            }) { error in
+                XCTAssertEqual(error.localizedDescription,Transfer.mismatch.localizedDescription)
+            }
+            XCTAssertTrue(changed)
+        }
+        XCTAssertEqual(try VHD.footer(size:2 << 40).count,512)
+        XCTAssertThrowsError(try VHD.footer(size:(2 << 40) + 512))
     }
 
     func testDynamicVHDExpansion() throws {
@@ -238,6 +263,31 @@ final class RufusTests: TempCase {
         expected.replaceSubrange((2 * blockSize + 3584)..<(2 * blockSize + 4096), with: Data(repeating: 0x44, count: 512))
         XCTAssertEqual(expanded, expected)
         XCTAssertThrowsError(try VHD.expand(vhdUrl, to: root.appendingPathComponent("small.img"), limit: 8192) { _ in })
+
+        // Syntactically valid checksums cannot compensate for impossible geometry.
+        func reject(_ bytes: [UInt8]) throws {
+            let url = try make("invalid.vhd",Data(bytes))
+            let out = root.appendingPathComponent("should-not-exist.img")
+            XCTAssertThrowsError(try DiskImage(url))
+            XCTAssertThrowsError(try VHD.expand(url,to:out,limit:virtualSize) { _ in })
+            XCTAssertFalse(FileManager.default.fileExists(atPath:out.path))
+        }
+        var broken = header
+        VHD.putBE(&broken,2,at:28,count:4)
+        VHD.putBE(&broken,UInt64(VHD.checksum(broken,skip:36)),at:36,count:4)
+        var bytes = Array(vhdBytes)
+        bytes.replaceSubrange(512..<1536,with:broken)
+        try reject(bytes)
+        for invalidSector in [3,4,5,22] {
+            bytes = Array(vhdBytes)
+            VHD.putBE(&bytes,UInt64(invalidSector),at:1544,count:4)
+            try reject(bytes)
+        }
+        VHD.putBE(&footer,UInt64(Int.max - 511),at:16,count:8)
+        VHD.putBE(&footer,UInt64(VHD.checksum(footer,skip:64)),at:64,count:4)
+        bytes = Array(vhdBytes)
+        bytes.replaceSubrange((bytes.count-512)..<bytes.count,with:footer)
+        try reject(bytes)
     }
 
     func testZipDiskImage() throws {

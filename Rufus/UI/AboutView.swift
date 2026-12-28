@@ -39,7 +39,7 @@ struct AboutView: View {
                 Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 72, height: 72)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: "Rufus for Mac").font(.title.weight(.semibold))
-                    Text(tr("Version ", "Versi ") + (info["CFBundleShortVersionString"] as? String ?? "1.4"))
+                    Text(tr("Version ", "Versi ") + (info["CFBundleShortVersionString"] as? String ?? "1.5"))
                         .foregroundStyle(.secondary)
                     Text(tr("Creates bootable USB drives on macOS.", "Membuat flashdisk bootable di macOS."))
                         .foregroundStyle(.secondary)

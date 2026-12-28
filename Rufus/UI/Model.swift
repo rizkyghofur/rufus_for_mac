@@ -5,7 +5,16 @@ import UniformTypeIdentifiers
 final class Model: ObservableObject {
     @Published var options = Options()
     @Published var editions: [Int: String] = [:]
-    @Published var revokedBootloaders: [String] = []
+    enum DBXState: Equatable {
+        case idle, checking, unavailable, checked(UEFIVerify.Report)
+    }
+    @Published private(set) var dbx: DBXState = .idle
+    private let scanISO: (URL) throws -> UEFIVerify.Report
+
+    init(scanISO: @escaping (URL) throws -> UEFIVerify.Report = UEFIVerify.inspectImage) {
+        self.scanISO = scanISO
+    }
+
     @Published var inspecting = false
     @Published var includeFixed = false {
         didSet { selected = nil; drives = []; refresh() }
@@ -27,8 +36,9 @@ final class Model: ObservableObject {
     private var scanning = false
     private var task: Task<Void, Never>?
     var drive: Drive? { drives.first { $0.id == selected } }
+    var checkingDBX: Bool { dbx == .checking }
     var ready: Bool {
-        drive != nil && (!options.mode.needsImage || options.image != nil) && !busy &&
+        drive != nil && (!options.mode.needsImage || options.image != nil) && !busy && !inspecting && !checkingDBX &&
             (options.mode != .portable || editions[options.edition] != nil)
     }
 
@@ -104,10 +114,10 @@ final class Model: ObservableObject {
     }
 
     func select(_ url: URL) {
-        guard !busy, !inspecting else { return }
+        guard !busy, !inspecting, dbx != .checking else { return }
         do {
             editions = [:]
-            revokedBootloaders = []
+            dbx = .idle
             let image = try DiskImage(url)
             options.image = image
             changeMode(image.isWindowsArchive ? .portable : image.isISO && !image.partitioned ? .uefi : .raw)
@@ -118,20 +128,33 @@ final class Model: ObservableObject {
         }
     }
 
-    private func inspectUEFI(_ image: DiskImage) {
-        DispatchQueue.global(qos: .utility).async {
-            let revoked: [String]
-            if let mounted = try? Attachment(image.url, mount: true), let folder = mounted.folder {
-                revoked = UEFIVerify.inspect(root: folder).revoked
-            } else {
-                revoked = []
+    var dbxWarning: String {
+        guard options.image?.isISO == true, options.mode == .uefi || options.mode == .raw else { return "" }
+        var lines = [String]()
+        let unavailable = tr("The Secure Boot DBX check could not be completed for this ISO.",
+                             "Pemeriksaan Secure Boot DBX untuk ISO ini tidak lengkap.")
+        switch dbx {
+        case .idle, .checking: break
+        case .unavailable: lines.append(unavailable)
+        case .checked(let report):
+            if !report.revoked.isEmpty {
+                lines.append(tr("Revoked EFI bootloader in the source ISO", "Bootloader EFI dicabut pada ISO sumber")
+                             + " — " + report.revoked.joined(separator:", "))
             }
+            if report.incomplete { lines.append(unavailable) }
+        }
+        return lines.joined(separator:"\n")
+    }
+
+    private func inspectUEFI(_ image: DiskImage) {
+        dbx = .checking
+        DispatchQueue.global(qos:.userInitiated).async { [scanISO] in
+            // Finish detaching the ISO before allowing another mount or a write.
+            let result = (try? scanISO(image.url)).map(DBXState.checked) ?? .unavailable
             DispatchQueue.main.async {
-                guard self.options.image == image else { return }
-                self.revokedBootloaders = revoked
-                if !revoked.isEmpty {
-                    self.log += tr("UEFI DBX warning — revoked bootloader: ", "Peringatan UEFI DBX — bootloader dicabut: ") + revoked.joined(separator: ", ") + "\n"
-                }
+                guard self.options.image == image else { self.dbx = .idle; return }
+                self.dbx = result
+                if !self.dbxWarning.isEmpty { self.log += self.dbxWarning + "\n" }
             }
         }
     }
@@ -139,7 +162,10 @@ final class Model: ObservableObject {
     func confirm() {
         guard let drive, ready else { return }
         let settings = options
-        do { try settings.check(drive.size) } catch { self.error = error.localizedDescription; return }
+        do {
+            try settings.check(drive.size)
+            if settings.mode.needsImage { try settings.image?.validate() }
+        } catch { self.error = error.localizedDescription; return }
         if settings.fs == "ReFS" && !drive.fixed { error = ReFS.needsFixed.localizedDescription; return }
         let alert = NSAlert()
         let typed = NSTextField(frame:NSRect(x:0,y:0,width:260,height:24))
@@ -167,11 +193,7 @@ final class Model: ObservableObject {
             warning += "\n" + tr("Write-read capacity test will overwrite every sector on the USB drive.",
                                  "Uji kapasitas palsu akan menimpa seluruh sektor USB sebelum menulis.")
         }
-        if !revokedBootloaders.isEmpty && settings.mode == .uefi && !settings.windows.bootEx {
-            warning += "\n\n" + tr("UEFI Secure Boot warning: bootloader revoked by Microsoft DBX (",
-                                   "Peringatan UEFI Secure Boot: bootloader masuk daftar cabut DBX (")
-                + revokedBootloaders.joined(separator: ", ") + ")."
-        }
+        if !dbxWarning.isEmpty { warning += "\n\n" + dbxWarning }
         if settings.windows.enabled && settings.mode == .uefi {
             warning += "\n" + tr("Custom Windows Setup settings will be written to Autounattend.xml.",
                                  "Pengaturan Windows Setup akan ditulis ke Autounattend.xml.")

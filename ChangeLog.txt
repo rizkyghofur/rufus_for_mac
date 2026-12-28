@@ -1,3 +1,12 @@
+o Version 1.5 (2026.12.29)
+    Keep exFAT on the native formatter and clear incompatible legacy BIOS settings
+    Reject incomplete, overlapping and out-of-range dynamic VHD block maps
+    Verify IMG and fixed VHD backups with a second SHA-256 pass including the VHD footer
+    Use a dedicated 4096-byte-sector FAT12 EFI partition for 4Kn UEFI:NTFS media
+    Wait for the ISO DBX scan before confirmation and report incomplete checks
+    Offer separate DMG and ZIP downloads, sizes and SHA-256 digests on the local website
+    Pass 42/42 XCTest cases on arm64 and 42/42 on x86_64 through Rosetta
+
 o Version 1.4 (2026.12.28)
     Add USB backup to read-only .vhd (fixed) and .img images with SHA-256 verification
     Add DD write support for fixed/dynamic VHD images and single-image .zip archives

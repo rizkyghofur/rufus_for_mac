@@ -61,6 +61,10 @@ lipo "$MNT/Rufus.app/Contents/MacOS/Rufus" -verify_arch arm64
 lipo "$MNT/Rufus.app/Contents/MacOS/Rufus" -verify_arch x86_64
 hdiutil detach "$MNT" >/dev/null || { sleep 1; hdiutil detach -force "$MNT" >/dev/null; }
 (cd Vendor && shasum -a 256 -c SHA256SUMS)
+boot="$TEMP/check/Rufus.app/Contents/Resources/Boot"
+python3 Vendor/uefi-4kn.py "$boot/uefi-ntfs.img" "$TEMP/efi-4kn.img"
+cmp "$TEMP/efi-4kn.img" "$boot/uefi-ntfs-4kn.img"
+/sbin/fsck_msdos -n "$TEMP/efi-4kn.img"
 SHA=$(shasum -a 256 "$TEMP/archive.zip" | cut -d' ' -f1)
 KB=$((($(wc -c < "$TEMP/archive.zip") + 500) / 1000))
 DMG_SHA=$(shasum -a 256 "$TEMP/installer.dmg" | cut -d' ' -f1)
@@ -70,16 +74,21 @@ mkdir -p "$src"
 export COPYFILE_DISABLE=1
 cp -R .gitignore .github ChangeLog.txt LICENSE.txt *.md *.sh docs Rufus RufusTests Rufus.xcodeproj Vendor "$src/"
 if [ -f landing/index.html ]; then
-    export VERSION SHA KB
+    export VERSION SHA KB DMG_SHA DMG_KB
     perl -pe '
       s/("version": ")[\d.]+/$1$ENV{VERSION}/g;
       s/("softwareVersion": ")[\d.]+/$1$ENV{VERSION}/g;
-      s/(Rufus-)[\d.]+(?=(?:-Source)?\.zip)/$1$ENV{VERSION}/g;
+      s/(Rufus-)[\d.]+(?=(?:-Source)?\.(?:zip|dmg))/$1$ENV{VERSION}/g;
       s/(class="ver">)[\d.]+/$1$ENV{VERSION}/g;
-      s/("fileSize": "|white-space:nowrap">|\()\d+ KB\b/$1$ENV{KB} KB/g;
-      s/[0-9a-f]{64}/$ENV{SHA}/g;
+      s/("fileSize": "|data-size="zip">)\d+ KB\b/$1$ENV{KB} KB/g;
+      s/(data-size="dmg">)\d+ KB\b/$1$ENV{DMG_KB} KB/g;
+      s/("sha256": "|id="zip-sha">)[0-9a-f]{64}/$1$ENV{SHA}/g;
+      s/("dmgSHA256": "|id="dmg-sha">)[0-9a-f]{64}/$1$ENV{DMG_SHA}/g;
     ' landing/index.html > "$TEMP/index.html"
-    grep -Fq "$SHA" "$TEMP/index.html"
+    test "$(grep -Fc "$SHA" "$TEMP/index.html")" -eq 2
+    test "$(grep -Fc "$DMG_SHA" "$TEMP/index.html")" -eq 2
+    grep -Fq "Rufus-$VERSION.dmg" "$TEMP/index.html"
+    grep -Fq "$DMG_KB KB" "$TEMP/index.html"
     grep -Fq "Rufus-$VERSION.zip" "$TEMP/index.html"
     grep -Fq "Rufus-$VERSION-Source.zip" "$TEMP/index.html"
     grep -Fq "$KB KB" "$TEMP/index.html"

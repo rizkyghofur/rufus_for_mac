@@ -23,6 +23,12 @@ Re-validation does not make `diskutil` operations atomic. Do not swap devices du
 - Test hybrid Linux ISOs in DD mode, verify checksums on a separate machine, and boot into the menu. Do not continue installing onto a system disk when only testing boot.
 - Test cancellation, full media, swapping devices before confirmation, and write failures. Record error codes without sharing filenames or serial numbers.
 
+## Version 1.5 Testing
+
+- The 42 tests cover exFAT on MBR, inconsistent dynamic VHD metadata, simulated backup data and footer corruption, delayed and failed DBX scans, and GPT NTFS installer creation on 4Kn media.
+- The 4Kn FAT12 image passed fsck_msdos. An independent extraction found 16 identical files on the 512-byte and 4096-byte EFI volumes. Firmware boot on a physical 4Kn drive remains untested.
+- Rufus reads the backup through the temporary file descriptor before renaming it. VHD is limited to 2 TiB. Choose IMG for larger disks.
+
 ## Version 1.4 Testing
 
 - 38 XCTest cases passed with 0 skipped (0 failed, 0 skipped) on `arm64`: 13 `BootTests`, 1 `PreviewTests`, 8 `ReleaseTests`, 12 `RufusTests`, and 4 `VirtualDiskTests`.

@@ -25,7 +25,15 @@ struct Options {
     var image: DiskImage?
     var scheme = "GPT"
     var label = "RUFUS"
-    var fs = "FAT32"
+    var fs = "FAT32" {
+        didSet {
+            if fs == "ExFAT" {
+                oldBIOS = false
+                rufusMBR = false
+                biosID = 0x80
+            }
+        }
+    }
     var msdosFile: URL?
     static let revisions = ["1.02","1.50","2.00","2.01","2.50","2.60"]
     var udf = "2.01"
@@ -98,7 +106,7 @@ struct Options {
         }
         guard (0...1024).contains(persistence), (1...999).contains(edition),
               (0x80...0x83).contains(biosID),
-              (!oldBIOS && !rufusMBR) || scheme == "MBR",
+              (!oldBIOS && !rufusMBR) || (scheme == "MBR" && fs != "ExFAT"),
               persistence == 0 || (mode == .uefi && fs == "FAT32"),
               !mode.legacy || (fs == "FAT32" && scheme == "MBR"),
               mode != .portable || (fs == "NTFS" && cluster == 0),
@@ -251,6 +259,9 @@ struct UsbWriter {
             throw BurnError(tr("Save USB image as .vhd or .img.", "Simpan image USB sebagai .vhd atau .img."))
         }
         let vhd = ext == "vhd"
+        if vhd && drive.size > VHD.maxBytes {
+            throw BurnError(tr("Use IMG for drives over 2 TiB.", "Gunakan IMG untuk drive di atas 2 TiB."))
+        }
         let fm = FileManager.default
         guard !fm.fileExists(atPath: destination.path) else {
             throw BurnError(tr("Choose a new filename that does not exist yet.", "Pilih nama file baru yang belum ada."))
@@ -276,7 +287,7 @@ struct UsbWriter {
         guard DiskDescriptorByteCount(disk) == drive.size else { throw Drive.changed }
         _ = fcntl(disk, F_NOCACHE, 1)
         let temp = folder.appendingPathComponent("." + UUID().uuidString + ".part")
-        let out = open(temp.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600)
+        let out = open(temp.path, O_RDWR | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600)
         guard out >= 0 else { throw CocoaError(.fileWriteNoPermission) }
         var moved = false
         defer {
@@ -285,7 +296,8 @@ struct UsbWriter {
         }
         let phase = tr("Saving USB image", "Menyimpan image USB")
         let digest = try Transfer.save(disk: disk, to: out, size: drive.size, sector: drive.sector, vhd: vhd) {
-            try report(phase, $0)
+            let verify = $0 >= 0.5
+            try report(verify ? tr("Verifying backup", "Memverifikasi cadangan") : phase, $0 * 2 - (verify ? 1 : 0))
         }
         try fm.moveItem(at: temp, to: destination)
         moved = true

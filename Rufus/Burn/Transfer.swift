@@ -34,13 +34,14 @@ enum Transfer {
 
     static func save(disk: Int32, to output: Int32, size: Int, sector: Int, vhd: Bool,
                      progress: (Double) throws -> Void) throws -> String {
-        guard size >= sector, size % sector == 0 else { throw Transfer.tooSmall }
+        guard sector > 0, size >= sector, size % sector == 0 else { throw Transfer.tooSmall }
+        guard !vhd || size <= VHD.maxBytes else { throw VHD.invalid }
         let chunk = 1 << 20
         let buffer = UnsafeMutableRawPointer.allocate(byteCount: chunk, alignment: 4096)
         defer { buffer.deallocate() }
         var digest = SHA256()
         for offset in stride(from: 0, to: size, by: chunk) {
-            try progress(Double(offset) / Double(size))
+            try progress(0.5 * Double(offset) / Double(size))
             let length = min(chunk, size - offset)
             try io(disk, buffer, length, offset, write: false)
             try io(output, buffer, length, offset, write: true)
@@ -54,9 +55,20 @@ enum Transfer {
             }
             digest.update(data: footer)
         }
-        guard fsync(output) == 0 else { throw Transfer.mismatch }
+        let length = size + (vhd ? 512 : 0)
+        guard fsync(output) == 0, lseek(output,0,SEEK_END) == length else { throw mismatch }
+        _ = fcntl(output,F_NOCACHE,1)
+        var readback = SHA256()
+        for offset in stride(from:0,to:length,by:chunk) {
+            try progress(0.5 + 0.5 * Double(offset) / Double(length))
+            let count = min(chunk, length - offset)
+            try io(output,buffer,count,offset,write:false)
+            readback.update(bufferPointer: UnsafeRawBufferPointer(start:buffer,count:count))
+        }
+        let result = digest.finalize()
+        guard result == readback.finalize(), lseek(output,0,SEEK_END) == length else { throw mismatch }
         try progress(1)
-        return digest.finalize().map { String(format: "%02x", $0) }.joined()
+        return result.map { String(format: "%02x", $0) }.joined()
     }
 
     static func fillPattern(_ pointer: UnsafeMutableRawPointer, count: Int, startSector: Int, sector: Int, seed: UInt64) {

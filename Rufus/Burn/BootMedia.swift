@@ -119,7 +119,8 @@ struct BootMedia {
                       String(decoding:nsr,as:UTF8.self) == (o.udf.hasPrefix("1.") ? "NSR02" : "NSR03") else { throw Transfer.mismatch }
             }
             else if o.fs == "ReFS" { try ReFS.prepare(layout.first, options:o, report:report) }
-            else { try ntfs(layout.first) }
+            else if o.fs == "NTFS" { try ntfs(layout.first) }
+            else { throw Installer.invalid }
             try layout.seal(gpt: gpt, active: !gpt && o.rufusMBR, boot: !gpt && o.rufusMBR ? try Boot.mbr(rufus: true) : [], bootFlag: bootFlag)
         case .portable:
             guard let root else { throw WindowsToGo.unsupported }
@@ -145,7 +146,11 @@ struct BootMedia {
             try plan.overlay(extra)
             let hasManager = plan.files.contains { $0.path.lowercased() == "bootmgr" }
             if o.fs == "NTFS" {
-                layout = try MediaLayout(in: temp, size: size, first: 7, second: 0xef, split: end - m, sector: sector)
+                let driver = try Boot.data(sector == 4096 ? "uefi-ntfs-4kn.img" : "uefi-ntfs.img")
+                guard driver.count >= 512, driver.count.isMultiple(of:m),
+                      driver.number16(at:11) == sector, driver.number16(at:19) == driver.count / sector,
+                      driver.number16(at:510) == 0xaa55 else { throw Transfer.mismatch }
+                layout = try MediaLayout(in: temp, size: size, first: 7, second: 0xef, split: end - driver.count, sector: sector)
                 guard plan.size < layout.first.length - max(64 * m, layout.first.length / 40) else { throw Transfer.tooSmall }
                 try space(plan.size * 2 + 256 * m)
                 try ntfs(layout.first)
@@ -164,8 +169,6 @@ struct BootMedia {
                 }
                 if hasManager && !gpt { try Boot.ntfsLoader(layout.first) }
                 guard let esp = layout.second else { throw Transfer.mismatch }
-                let driver = try Boot.data("uefi-ntfs.img")
-                guard driver.count == esp.length else { throw Transfer.mismatch }
                 try esp.put(driver, at: 0)
             } else {
                 let persistent = o.persistence > 0

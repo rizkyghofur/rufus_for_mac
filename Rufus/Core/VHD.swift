@@ -17,23 +17,35 @@ enum VHD {
                      "Image VHD rusak atau tidak didukung. Gunakan VHD tipe fixed atau dynamic."))
     }
 
+    static let maxBytes = 2 << 40
+
+    private struct Layout {
+        let kind: Kind
+        var blockSize = 0
+        var bitmapBytes = 0
+        var offsets: [Int] = []
+    }
+
     static func inspect(_ url: URL) throws -> Kind {
-        let file = try RawFile(reading: url)
-        guard file.length >= 1024 else { throw invalid }
+        try layout(RawFile(reading:url)).kind
+    }
+
+    private static func layout(_ file: RawFile) throws -> Layout {
+        guard file.length >= 1024, file.length % 512 == 0 else { throw invalid }
         let footer = try file.read(at: file.length - 512, count: 512)
         guard footer[0..<8].elementsEqual("conectix".utf8),
               be32(footer, at: 12) == 0x0001_0000,
               verifyChecksum(footer, at: 64) else { throw invalid }
         let current = be64(footer, at: 48)
         let type = be32(footer, at: 60)
-        guard current >= 512, current % 512 == 0, current <= 2 << 40 else { throw invalid }
+        guard current >= 512, current % 512 == 0, current <= maxBytes else { throw invalid }
         switch type {
         case 2:
-            guard file.length >= current + 512 else { throw invalid }
-            return .fixed(size: current)
+            guard file.length == current + 512 else { throw invalid }
+            return Layout(kind:.fixed(size:current))
         case 3:
             let offset = be64(footer, at: 16)
-            guard offset >= 512, offset + 1024 <= file.length - 512 else { throw invalid }
+            guard offset >= 512, offset % 512 == 0, offset <= file.length - 1536 else { throw invalid }
             let header = try file.read(at: offset, count: 1024)
             guard header[0..<8].elementsEqual("cxsparse".utf8),
                   be32(header, at: 24) == 0x0001_0000,
@@ -43,15 +55,37 @@ enum VHD {
             let table = be64(header, at: 16)
             guard block >= 512, block <= 64 << 20, block & (block - 1) == 0,
                   entries > 0, entries <= 1_048_576,
-                  table >= 512, table + entries * 4 <= file.length - 512 else { throw invalid }
-            return .dynamic(size: current)
+                  entries >= (current + block - 1) / block,
+                  table >= offset + 1024, table % 512 == 0 else { throw invalid }
+            // Validate the complete block allocation table before accepting the
+            // image. A missing entry is different from an unallocated block.
+            let tableBytes = (entries * 4 + 511) / 512 * 512
+            let bitmap = ((block / 512 + 7) / 8 + 511) / 512 * 512
+            let end = file.length - 512
+            guard table <= end - tableBytes else { throw invalid }
+            let bat = try file.read(at:table,count:entries * 4)
+            var offsets = [Int]()
+            offsets.reserveCapacity(entries)
+            for index in 0..<entries {
+                let sector = be32(bat,at:index * 4)
+                if sector == 0xffff_ffff { offsets.append(0); continue }
+                let start = sector * 512
+                guard start >= table + tableBytes, start <= end - bitmap - block else { throw invalid }
+                offsets.append(start)
+            }
+            var next = table + tableBytes
+            for start in offsets.filter({ $0 != 0 }).sorted() {
+                guard start >= next else { throw invalid }
+                next = start + bitmap + block
+            }
+            return Layout(kind:.dynamic(size:current),blockSize:block,bitmapBytes:bitmap,offsets:offsets)
         default:
             throw invalid
         }
     }
 
     static func footer(size: Int, timestamp: Int? = nil) throws -> [UInt8] {
-        guard size >= 512, size % 512 == 0 else { throw invalid }
+        guard size >= 512, size <= maxBytes, size % 512 == 0 else { throw invalid }
         var f = [UInt8](repeating: 0, count: 512)
         f.replaceSubrange(0..<8, with: "conectix".utf8)
         putBE(&f, 2, at: 8, count: 4)
@@ -76,20 +110,16 @@ enum VHD {
 
     static func expand(_ source: URL, to destination: URL, limit: Int,
                        report: (Double) throws -> Void) throws -> FileHandle {
-        guard case .dynamic(let size) = try inspect(source) else { throw invalid }
+        let raw = try RawFile(reading:source)
+        let plan = try layout(raw)
+        guard case .dynamic(let size) = plan.kind else { throw invalid }
         guard size <= limit else { throw Transfer.tooSmall }
         let available = try destination.deletingLastPathComponent()
             .resourceValues(forKeys: [.volumeAvailableCapacityKey]).volumeAvailableCapacity ?? 0
         guard available > size + (128 << 20) else { throw CocoaError(.fileWriteOutOfSpace) }
-        let raw = try RawFile(reading: source)
-        let footer = try raw.read(at: raw.length - 512, count: 512)
-        let header = try raw.read(at: be64(footer, at: 16), count: 1024)
-        let tableOffset = be64(header, at: 16)
-        let entries = be32(header, at: 28)
-        let blockSize = be32(header, at: 32)
+        let blockSize = plan.blockSize
         let sectorsPerBlock = blockSize / 512
-        let bitmapBytes = ((sectorsPerBlock + 7) / 8 + 511) / 512 * 512
-        let bat = try raw.read(at: tableOffset, count: entries * 4)
+        let bitmapBytes = plan.bitmapBytes
 
         guard FileManager.default.createFile(atPath: destination.path, contents: nil) else {
             throw CocoaError(.fileWriteUnknown)
@@ -98,14 +128,11 @@ enum VHD {
         defer { try? out.close() }
         try out.truncate(atOffset: UInt64(size))
 
-        for i in 0..<entries {
+        for (i, offset) in plan.offsets.enumerated() {
             let blockStart = i * blockSize
             if blockStart >= size { break }
-            try report(Double(i) / Double(entries))
-            let sector = be32(bat, at: i * 4)
-            if sector == 0xFFFF_FFFF { continue }
-            let offset = sector * 512
-            guard offset >= 512, offset + bitmapBytes + blockSize <= raw.length - 512 else { throw invalid }
+            try report(Double(blockStart) / Double(size))
+            if offset == 0 { continue }
             let bitmap = try raw.read(at: offset, count: bitmapBytes)
             let dataBase = offset + bitmapBytes
             let limitSectors = min(sectorsPerBlock, (size - blockStart) / 512)

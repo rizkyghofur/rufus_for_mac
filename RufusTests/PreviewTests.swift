@@ -14,10 +14,11 @@ final class PreviewTests: TempCase {
         for language in ["id", "en"] {
             prefs.set(language, forKey: "language")
             let model = Model()
-            model.select(path)
+            model.options.image = try DiskImage(path)
+            model.options.choose(.uefi)
             let window = NSWindow(contentRect:NSRect(x:0,y:0,width:510,height:600),
                                   styleMask:[.titled,.closable,.miniaturizable], backing:.buffered, defer:false)
-            window.title = "Rufus 1.4"
+            window.title = "Rufus 1.5"
             window.appearance = NSAppearance(named:.aqua)
             let folder = URL(fileURLWithPath:#filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("build")
             func capture(_ name:String, _ view:NSView, width:CGFloat = 510, maxHeight:CGFloat = 700) throws {

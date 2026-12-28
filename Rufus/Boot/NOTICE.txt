@@ -1,9 +1,9 @@
-Rufus for Mac 1.4 — independent Swift implementation
+Rufus for Mac 1.5 — independent Swift implementation
 Third-party notices and build inputs
 
 This app is unaffiliated with Rufus for Windows, Microsoft and Apple.
 Do not redistribute without the corresponding source and license notices.
-The release page offers Rufus-1.4-Source.zip. See Vendor/SHA256SUMS and
+The release page offers Rufus-1.5-Source.zip. See Vendor/SHA256SUMS and
 Vendor/rebuild.sh in that package for exact inputs and local build steps.
 No Windows image, Windows PE, Microsoft boot manager or diskcopy.dll is
 included. MS-DOS extraction follows src/dos.c (Pete Batard) using the version
@@ -52,3 +52,6 @@ wtg-hive — see Vendor/wtg.c, GPL-3.0-or-later, linked with libntfs-3g
 and hivex 1.3.26 (LGPL-2.1). See HIVEX-LICENSE.txt and NTFS-LIB.txt.
 https://libguestfs.org/hivex.3.html
 BCD partition device layout reference: https://github.com/jpz4085/BCD-SYS
+
+uefi-ntfs-4kn.img is the bundled UEFI:NTFS volume repacked for 4096-byte
+logical sectors by Vendor/uefi-4kn.py. EFI executables are unchanged.
