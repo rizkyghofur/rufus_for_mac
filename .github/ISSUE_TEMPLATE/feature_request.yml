@@ -1,0 +1,26 @@
+name: Feature Request
+description: Suggest a feature or improvement for Rufus for Mac
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What workflow or platform limitation are you trying to solve?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the expected behavior, UI placement, or macOS API approach.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reference
+    attributes:
+      label: Upstream Rufus or documentation reference (optional)
+      description: Link to matching Rufus for Windows behavior or OS documentation if relevant.

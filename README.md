@@ -75,7 +75,7 @@ Untuk penandatanganan Developer ID dan notarisasi Apple:
 SIGN_ID="Developer ID Application: ..." NOTARY_PROFILE="profil-notary" ./rilis.sh
 ```
 
-Lihat catatan teknis, riwayat perubahan, kebijakan keamanan, dan lisensi di [docs/RISET.md](docs/RISET.md), [docs/WINDOWS.md](docs/WINDOWS.md), [ChangeLog.txt](ChangeLog.txt), [SECURITY.md](SECURITY.md), [LICENSE.txt](LICENSE.txt), [Vendor/README.md](Vendor/README.md), dan [Rufus/Boot/NOTICE.txt](Rufus/Boot/NOTICE.txt).
+Lihat catatan teknis, riwayat perubahan, panduan kontribusi, kebijakan keamanan, dan lisensi di [docs/RISET.md](docs/RISET.md), [docs/WINDOWS.md](docs/WINDOWS.md), [ChangeLog.txt](ChangeLog.txt), [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [LICENSE.txt](LICENSE.txt), [Vendor/README.md](Vendor/README.md), dan [Rufus/Boot/NOTICE.txt](Rufus/Boot/NOTICE.txt).
 
 ---
 
@@ -145,7 +145,7 @@ Optional Developer ID signing and Apple notarization:
 SIGN_ID="Developer ID Application: ..." NOTARY_PROFILE="your-profile" ./rilis.sh
 ```
 
-See [docs/en/RESEARCH.md](docs/en/RESEARCH.md), [docs/en/WINDOWS.md](docs/en/WINDOWS.md), [ChangeLog.txt](ChangeLog.txt), [SECURITY.md](SECURITY.md), [LICENSE.txt](LICENSE.txt), [Vendor/README.md](Vendor/README.md), and [Rufus/Boot/NOTICE.txt](Rufus/Boot/NOTICE.txt) for architecture notes, changelog, security policy, GPL-3.0 license, and third-party notices.
+See [docs/en/RESEARCH.md](docs/en/RESEARCH.md), [docs/en/WINDOWS.md](docs/en/WINDOWS.md), [ChangeLog.txt](ChangeLog.txt), [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [LICENSE.txt](LICENSE.txt), [Vendor/README.md](Vendor/README.md), and [Rufus/Boot/NOTICE.txt](Rufus/Boot/NOTICE.txt) for architecture notes, changelog, contributing guide, security policy, GPL-3.0 license, and third-party notices.
 
 ### Known Limitations
 

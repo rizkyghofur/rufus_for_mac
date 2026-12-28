@@ -83,7 +83,7 @@ grep -Fq "64 KB" "$TEMP/index.html"
 src="$TEMP/rufus"
 mkdir -p "$src/landing"
 export COPYFILE_DISABLE=1
-cp -R .gitignore ChangeLog.txt LICENSE.txt *.md *.sh docs Rufus RufusTests Rufus.xcodeproj Vendor "$src/"
+cp -R .gitignore .github ChangeLog.txt LICENSE.txt *.md *.sh docs Rufus RufusTests Rufus.xcodeproj Vendor "$src/"
 cp "$TEMP/index.html" landing/*.png "$src/landing/"
 (cd "$TEMP" && zip -qr source.zip rufus -x "*/xcuserdata/*" "*/.DS_Store" "*/._*" "*/xcdebugger/*" && unzip -tq source.zip)
 mv "$TEMP/source.zip" "landing/Rufus-$VERSI-Source.zip"

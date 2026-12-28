@@ -1,0 +1,68 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in Rufus for Mac
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue! For security vulnerabilities, do **not** open a public issue — follow [SECURITY.md](https://github.com/rizkyghofur/rufus_for_mac/blob/main/SECURITY.md).
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Pre-flight Checklist
+      options:
+        - label: I tested on the latest release of Rufus for Mac
+          required: true
+        - label: I searched existing issues to avoid duplicates
+          required: true
+        - label: I removed personal serial numbers or sensitive paths from any logs
+          required: true
+
+  - type: input
+    id: app_version
+    attributes:
+      label: Rufus for Mac version
+      placeholder: e.g. 1.4 (build 5)
+    validations:
+      required: true
+
+  - type: input
+    id: macos_version
+    attributes:
+      label: macOS version and Mac architecture
+      placeholder: e.g. macOS 15.2 on Apple Silicon (arm64) or Intel (x86_64)
+    validations:
+      required: true
+
+  - type: input
+    id: media
+    attributes:
+      label: Source image & target USB drive
+      placeholder: e.g. Win11_24H2_English_x64.iso, 64 GB USB 3.0 flash drive (512-byte sectors)
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Clear steps to trigger the issue, including selected mode, partition scheme, and file system.
+      placeholder: |
+        1. Select image ...
+        2. Choose partition scheme GPT and file system NTFS
+        3. Click START ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs. actual behavior
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error message or app log
+      render: text

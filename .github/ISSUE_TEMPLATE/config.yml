@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability Report
+    url: https://github.com/rizkyghofur/rufus_for_mac/blob/main/SECURITY.md
+    about: Please do not open a public issue for security vulnerabilities — follow our Security Policy instead.
+  - name: Upstream Rufus for Windows
+    url: https://github.com/pbatard/rufus/issues
+    about: Issues affecting Rufus for Windows belong to Pete Batard's upstream repository.
