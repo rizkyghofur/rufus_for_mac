@@ -39,6 +39,10 @@ private struct AppCommands: Commands {
     var body: some Commands {
         CommandGroup(replacing: .appInfo) {
             Button(tr("About Rufus", "Mengenai Rufus")) { openWindow(id: "about") }
+            Divider()
+            Button(tr("Check for Updates…", "Periksa Pembaruan…")) {
+                NotificationCenter.default.post(name: AppUpdate.checkNotification, object: nil)
+            }.disabled(model.busy)
         }
         CommandGroup(replacing: .newItem) {
             Button(tr("Open image…", "Buka image…")) {

@@ -1,4 +1,7 @@
 o Version 1.5 (2026.12.29)
+    Add native in-app OTA updates directly via GitHub Releases API (prefers .dmg with .zip fallback, SHA-256 digest & strict codesign verification, atomic self-replace & relaunch, optional check on launch, and menu bar Check for Updates)
+    Fix macOS 13-15 newfs_msdos compatibility by formatting sparse FAT staging images through virtual raw disks
+    Guard SwiftUI buttonSizing(.flexible) for Xcode 16 / Swift 6.1 SDK compatibility
     Keep exFAT on the native formatter and clear incompatible legacy BIOS settings
     Reject incomplete, overlapping and out-of-range dynamic VHD block maps
     Verify IMG and fixed VHD backups with a second SHA-256 pass including the VHD footer

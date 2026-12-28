@@ -4,7 +4,7 @@ struct ContentView: View {
     @ObservedObject var model: Model
     @Environment(\.openWindow) private var openWindow
     @AppStorage("language") private var language = AppLanguage.current()
-    @AppStorage("updateURL") private var updateURL = ""
+    @AppStorage("autoCheckUpdates") private var autoCheckUpdates = true
     @State private var advancedDrive = false
     @State private var advancedFormat = false
     @State private var settings = false
@@ -15,6 +15,11 @@ struct ContentView: View {
     @State private var updateStatus = ""
     @State private var availableUpdate: AppUpdate?
     @State private var checkingUpdate = false
+    @State private var showUpdateSheet = false
+    @State private var installingUpdate = false
+    @State private var updateProgress = 0.0
+    @State private var updatePhase = ""
+    @State private var didAutoCheck = false
     private var raw: Bool { model.options.mode == .raw }
     private var format: Bool { model.options.mode == .format }
     private var source: DiskImage? { model.options.image }
@@ -45,7 +50,17 @@ struct ContentView: View {
             model.select(url)
             return true
         } isTargeted: { targeted = $0 }
-        .onAppear { model.refresh() }
+        .onAppear {
+            model.refresh()
+            if !didAutoCheck && autoCheckUpdates && Bundle.main.bundleIdentifier == AppUpdate.bundleIdentifier {
+                didAutoCheck = true
+                checkForUpdates(silent: true)
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: AppUpdate.checkNotification)) { _ in
+            guard !model.busy else { return }
+            checkForUpdates(silent: false)
+        }
         .onReceive(model.$options.dropFirst()) { _ in
             if !model.busy { model.reset() }
         }
@@ -62,6 +77,11 @@ struct ContentView: View {
             Button(tr("Continue", "Lanjutkan"), role: .cancel) {}
         } message: { Text(tr("An interrupted write may leave the USB unusable until reformatted.",
                              "Penulisan yang terputus bisa membuat USB perlu diformat ulang.")) }
+        .sheet(isPresented: $showUpdateSheet) {
+            if let found = availableUpdate {
+                updateSheet(found)
+            }
+        }
         .sheet(isPresented:$download) { DownloadView(start:model.download) }
         .sheet(isPresented: $model.showLog) { report("Log", model.log.isEmpty ? tr("No activity yet.", "Belum ada aktivitas.") : model.log, scrollable: true) }
         .sheet(isPresented: $model.showHash) { report(tr("Image checksums", "Checksum image"), model.result, scrollable: false) }
@@ -360,6 +380,11 @@ struct ContentView: View {
                     .accessibilityLabel("Language / Bahasa").disabled(model.busy)
                     icon("info.circle", tr("About", "Tentang")) { openWindow(id: "about") }
                     icon("slider.horizontal.3", tr("Settings", "Pengaturan")) { settings = true }
+                        .overlay(alignment: .topTrailing) {
+                            if availableUpdate != nil {
+                                Circle().fill(Color.accentColor).frame(width: 7, height: 7).offset(x: 2, y: -1)
+                            }
+                        }
                         .disabled(model.busy)
                         .popover(isPresented: $settings) {
                             VStack(alignment: .leading, spacing: 8) {
@@ -367,18 +392,22 @@ struct ContentView: View {
                                 Toggle(tr("Eject when finished", "Keluarkan saat selesai"), isOn: $model.options.eject)
                                 Button(tr("Refresh devices", "Muat ulang perangkat")) { model.refresh(); settings = false }
                                 Divider()
-                                Text(tr("Release page URL (HTTPS)", "URL halaman rilis (HTTPS)")).font(.caption).foregroundStyle(.secondary)
-                                TextField("https://…/index.html", text: $updateURL).frame(width: 240)
+                                Toggle(tr("Check for GitHub updates on launch", "Periksa pembaruan GitHub saat dibuka"), isOn: $autoCheckUpdates)
                                 HStack {
                                     Button(checkingUpdate ? tr("Checking…", "Memeriksa…") : tr("Check for updates", "Periksa pembaruan")) {
-                                        checkForUpdates()
-                                    }.disabled(checkingUpdate || updateURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                                        checkForUpdates(silent: false)
+                                    }.disabled(checkingUpdate || installingUpdate)
                                     if let found = availableUpdate {
-                                        Link(tr("Download ", "Unduh ") + found.version, destination: found.downloadURL)
+                                        Button(tr("Update to ", "Perbarui ke ") + found.version) {
+                                            settings = false
+                                            showUpdateSheet = true
+                                        }
                                     }
                                 }
                                 if !updateStatus.isEmpty {
-                                    Text(updateStatus).font(.caption).foregroundStyle(.secondary).frame(width: 240, alignment: .leading)
+                                    Text(updateStatus).font(.caption).foregroundStyle(.secondary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                        .frame(width: 260, alignment: .leading)
                                 }
                             }.padding()
                         }
@@ -456,29 +485,117 @@ struct ContentView: View {
         }.padding(20).frame(width: 500)
     }
 
-    private func checkForUpdates() {
-        let current = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
-        let address = updateURL
+    private var currentVersion: String {
+        Bundle.main.bundleIdentifier == AppUpdate.bundleIdentifier
+            ? (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.5")
+            : "1.5"
+    }
+
+    private func updateSheet(_ update: AppUpdate) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 12) {
+                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 48, height: 48)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(tr("Update Available", "Pembaruan Tersedia")).font(.title3.weight(.semibold))
+                    Text("Rufus for Mac \(currentVersion) → \(update.version)")
+                        .foregroundStyle(.secondary).monospacedDigit()
+                }
+            }
+            if !update.summary.isEmpty {
+                Text(update.summary)
+                    .font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Link(tr("View release notes on GitHub", "Lihat catatan rilis di GitHub"), destination: update.releaseURL)
+                .font(.callout)
+            if installingUpdate {
+                VStack(alignment: .leading, spacing: 6) {
+                    ProgressView(value: updateProgress, total: 1)
+                    Text(updatePhase).font(.caption).foregroundStyle(.secondary)
+                }
+            } else if !updateStatus.isEmpty {
+                Text(updateStatus).font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if model.busy {
+                Text(tr("Wait for the active USB operation to finish before installing.",
+                        "Tunggu proses USB selesai sebelum memasang pembaruan."))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            HStack {
+                Button(tr("Later", "Nanti")) { showUpdateSheet = false }
+                    .disabled(installingUpdate)
+                Spacer()
+                Button(tr("Install & Restart", "Pasang & Mulai Ulang")) {
+                    installUpdate(update)
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(installingUpdate || model.busy)
+            }
+        }
+        .padding(22)
+        .frame(width: 420)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func checkForUpdates(silent: Bool) {
+        let current = currentVersion
         checkingUpdate = true
-        updateStatus = ""
-        availableUpdate = nil
+        if !silent { updateStatus = "" }
         Task {
             do {
-                let info = try await AppUpdate.fetch(from: address)
+                let info = try await AppUpdate.fetchLatest(currentVersion: current)
                 await MainActor.run {
                     checkingUpdate = false
                     if info.isNewer(than: current) {
                         availableUpdate = info
-                        let note = info.localizedNotes(language: language).first ?? ""
-                        updateStatus = tr("Update available: ", "Pembaruan tersedia: ") + info.version + (note.isEmpty ? "" : " — " + note)
+                        updateStatus = tr("Update available: ", "Pembaruan tersedia: ") + info.version
+                        settings = false
+                        showUpdateSheet = true
                     } else {
-                        updateStatus = tr("Rufus is up to date (", "Rufus sudah versi terbaru (") + current + ")."
+                        availableUpdate = nil
+                        if !silent {
+                            updateStatus = tr("Rufus is up to date (", "Rufus sudah versi terbaru (") + current + ")."
+                        }
                     }
                 }
             } catch {
                 await MainActor.run {
                     checkingUpdate = false
-                    updateStatus = error.localizedDescription
+                    if !silent { updateStatus = error.localizedDescription }
+                }
+            }
+        }
+    }
+
+    private func installUpdate(_ update: AppUpdate) {
+        guard !installingUpdate, !model.busy else { return }
+        installingUpdate = true
+        updateProgress = 0
+        updatePhase = tr("Downloading update…", "Mengunduh pembaruan…")
+        updateStatus = ""
+        DispatchQueue.global(qos: .userInitiated).async {
+            do {
+                let outcome = try AppUpdate.installAndRelaunch(update) { phase, fraction in
+                    DispatchQueue.main.async {
+                        self.updatePhase = phase
+                        self.updateProgress = fraction
+                    }
+                }
+                DispatchQueue.main.async {
+                    self.installingUpdate = false
+                    switch outcome {
+                    case .relaunchScheduled:
+                        NSApp.terminate(nil)
+                    case .openedInstaller(let url):
+                        self.updateStatus = tr("Opened verified installer: ", "Installer terverifikasi dibuka: ") + url.lastPathComponent
+                    }
+                }
+            } catch {
+                DispatchQueue.main.async {
+                    self.installingUpdate = false
+                    self.updateStatus = error.localizedDescription
                 }
             }
         }

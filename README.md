@@ -46,7 +46,7 @@ Rufus menolak tabel blok VHD dinamis yang tidak konsisten sebelum menulis. Pilih
 - **Keamanan, Diagnostik & Unduh ISO:**
   - **Deteksi kapasitas palsu (*write-read*):** menulis pola unik per sektor lalu membaca ulang seluruh disk untuk mendeteksi *wrap-around* dan sektor kosong, selain uji baca 1–4 kali.
   - **Validasi UEFI Secure Boot DBX:** menghitung digest PE Authenticode SHA-256 bootloader EFI dan mencocokkannya dengan daftar cabut Microsoft DBX (`.efiauth2` untuk x64, ARM64, IA32, ARM).
-  - **Pengunduh ISO & Cek Pembaruan:** katalog resmi Ubuntu, Debian, **UEFI Shell (pbatard)** dengan verifikasi SHA-256 otomatis, halaman resmi Windows 10 & Windows 11 (x64/ARM64), tautan HTTPS langsung, serta pemeriksa pembaruan di Pengaturan.
+  - **Pengunduh ISO & Update OTA GitHub:** katalog resmi Ubuntu, Debian, **UEFI Shell (pbatard)** dengan verifikasi SHA-256 otomatis, halaman resmi Windows 10 & Windows 11 (x64/ARM64), tautan HTTPS langsung, serta **pembaruan OTA langsung dari GitHub Releases** (unduh `.dmg`/`.zip` dalam aplikasi, verifikasi `digest` SHA-256 + `codesign`, pasang otomatis & mulai ulang tanpa hosting eksternal).
   - **6 Bahasa Antarmuka:** Bahasa Indonesia, English, Bahasa Melayu, Deutsch, 日本語, dan 简体中文.
 
 ### Cara Kerja
@@ -120,7 +120,7 @@ Rufus rejects inconsistent dynamic VHD block maps before writing. Selecting exFA
 - **Safety, Diagnostics & ISO Downloader:**
   - **Fake-capacity detection (*write-read*):** writes a unique deterministic pattern to every sector, flushes, and reads back the full volume to catch wrap-around and silent write drops (alongside 1–4 pass read-only scans).
   - **UEFI Secure Boot DBX verification:** computes PE/COFF Authenticode SHA-256 hashes of EFI bootloaders and checks them against bundled Microsoft DBX revocation lists (`.efiauth2` for x64, ARM64, IA32, ARM).
-  - **Built-in ISO Downloader & Update Check:** official Ubuntu, Debian, and **UEFI Shell (pbatard)** catalogs with automatic SHA-256 verification, Microsoft Windows 10 & Windows 11 (x64/ARM64) pages, direct HTTPS links, and an on-demand Settings update checker.
+  - **Built-in ISO Downloader & GitHub OTA Updates:** official Ubuntu, Debian, and **UEFI Shell (pbatard)** catalogs with automatic SHA-256 verification, Microsoft Windows 10 & Windows 11 (x64/ARM64) pages, direct HTTPS links, and **native in-app OTA updates via GitHub Releases** (downloads `.dmg`/`.zip`, verifies GitHub `digest` SHA-256 + `codesign`, installs atomically, and relaunches with zero external hosting).
   - **6 UI Languages:** English, Bahasa Indonesia, Bahasa Melayu, Deutsch, 日本語, and 简体中文.
 
 ### How It Works

@@ -226,27 +226,189 @@ final class ReleaseTests: TempCase {
         }
     }
 
-    func testAppUpdateManifest() throws {
-        let sha = String(repeating: "a", count: 64)
-        let page = Data("""
-        <!doctype html><html><head>
-        <script type="application/json" id="update">
-        {"version":"1.10","file":"Rufus-1.10.zip","sha256":"\(sha)","minimum":"13.0","notes":{"en":["New"],"id":["Baru"]}}
-        </script></head></html>
+    func testGitHubReleaseUpdateParsing() throws {
+        let dmgSHA = String(repeating: "a", count: 64)
+        let zipSHA = String(repeating: "b", count: 64)
+        let srcSHA = String(repeating: "c", count: 64)
+        let repo = AppUpdate.defaultRepository
+        let json = Data("""
+        {
+          "tag_name": "v1.10",
+          "name": "Rufus for Mac 1.10",
+          "html_url": "https://github.com/\(repo)/releases/tag/v1.10",
+          "draft": false,
+          "prerelease": false,
+          "body": "## Highlights\\n- Native GitHub OTA\\n- Universal arm64 + x86_64",
+          "assets": [
+            {"name": "Rufus-1.10-Source.zip", "browser_download_url": "https://github.com/\(repo)/releases/download/v1.10/Rufus-1.10-Source.zip", "digest": "sha256:\(srcSHA)"},
+            {"name": "Rufus-1.10.zip", "browser_download_url": "https://github.com/\(repo)/releases/download/v1.10/Rufus-1.10.zip", "digest": "sha256:\(zipSHA)"},
+            {"name": "Rufus-1.10.dmg", "browser_download_url": "https://github.com/\(repo)/releases/download/v1.10/Rufus-1.10.dmg", "digest": "sha256:\(dmgSHA)"}
+          ]
+        }
         """.utf8)
-        let base = try XCTUnwrap(URL(string: "https://example.invalid/rufus/index.html"))
-        let update = try AppUpdate.parse(page, base: base)
+        let update = try AppUpdate.parseGitHubRelease(json)
         XCTAssertEqual(update.version, "1.10")
-        XCTAssertEqual(update.downloadURL.absoluteString, "https://example.invalid/rufus/Rufus-1.10.zip")
-        XCTAssertTrue(update.isNewer(than: "1.4"))
+        XCTAssertEqual(update.file, "Rufus-1.10.dmg")
+        XCTAssertEqual(update.sha256, dmgSHA)
+        XCTAssertEqual(update.downloadURL.absoluteString, "https://github.com/\(repo)/releases/download/v1.10/Rufus-1.10.dmg")
+        XCTAssertEqual(update.releaseURL.absoluteString, "https://github.com/\(repo)/releases/tag/v1.10")
+        XCTAssertTrue(update.isNewer(than: "1.5"))
         XCTAssertFalse(update.isNewer(than: "1.10"))
-        XCTAssertEqual(update.localizedNotes(language: "id"), ["Baru"])
+        XCTAssertFalse(update.isNewer(than: "1.11"))
+        XCTAssertFalse(update.summary.isEmpty)
 
-        let badFile = Data("""
-        {"version":"1.5","file":"../evil.zip","sha256":"\(sha)","minimum":"13.0"}
+        // Falls back to .zip when .dmg is absent, and parses SHA-256 from release body when digest is missing.
+        let zipOnly = Data("""
+        {
+          "tag_name": "v1.6",
+          "html_url": "https://github.com/\(repo)/releases/tag/v1.6",
+          "draft": false,
+          "prerelease": false,
+          "body": "Checksums:\\n\(zipSHA)  Rufus-1.6.zip",
+          "assets": [
+            {"name": "Rufus-1.6-Source.zip", "browser_download_url": "https://github.com/\(repo)/releases/download/v1.6/Rufus-1.6-Source.zip", "digest": "sha256:\(srcSHA)"},
+            {"name": "Rufus-1.6.zip", "browser_download_url": "https://github.com/\(repo)/releases/download/v1.6/Rufus-1.6.zip"}
+          ]
+        }
         """.utf8)
-        XCTAssertThrowsError(try AppUpdate.parse(badFile, base: base))
-        XCTAssertThrowsError(try AppUpdate.parse(page, base: try XCTUnwrap(URL(string: "http://example.invalid/"))))
+        let fallback = try AppUpdate.parseGitHubRelease(zipOnly)
+        XCTAssertEqual(fallback.version, "1.6")
+        XCTAssertEqual(fallback.file, "Rufus-1.6.zip")
+        XCTAssertEqual(fallback.sha256, zipSHA)
+
+        // Rejects draft, prerelease, missing SHA-256, wrong host, and source-only releases.
+        for bad in [
+            """
+            {"tag_name":"v1.10","html_url":"https://github.com/\(repo)/releases/tag/v1.10","draft":true,"prerelease":false,"assets":[{"name":"Rufus-1.10.dmg","browser_download_url":"https://github.com/\(repo)/releases/download/v1.10/Rufus-1.10.dmg","digest":"sha256:\(dmgSHA)"}]}
+            """,
+            """
+            {"tag_name":"v1.10","html_url":"https://github.com/\(repo)/releases/tag/v1.10","draft":false,"prerelease":true,"assets":[{"name":"Rufus-1.10.dmg","browser_download_url":"https://github.com/\(repo)/releases/download/v1.10/Rufus-1.10.dmg","digest":"sha256:\(dmgSHA)"}]}
+            """,
+            """
+            {"tag_name":"v1.10","html_url":"https://github.com/\(repo)/releases/tag/v1.10","draft":false,"prerelease":false,"body":"No hashes here","assets":[{"name":"Rufus-1.10.dmg","browser_download_url":"https://github.com/\(repo)/releases/download/v1.10/Rufus-1.10.dmg"}]}
+            """,
+            """
+            {"tag_name":"v1.10","html_url":"https://github.com/\(repo)/releases/tag/v1.10","draft":false,"prerelease":false,"assets":[{"name":"Rufus-1.10.dmg","browser_download_url":"https://evil.invalid/Rufus-1.10.dmg","digest":"sha256:\(dmgSHA)"}]}
+            """,
+            """
+            {"tag_name":"v1.10","html_url":"https://github.com/\(repo)/releases/tag/v1.10","draft":false,"prerelease":false,"assets":[{"name":"Rufus-1.10-Source.zip","browser_download_url":"https://github.com/\(repo)/releases/download/v1.10/Rufus-1.10-Source.zip","digest":"sha256:\(srcSHA)"}]}
+            """
+        ] {
+            XCTAssertThrowsError(try AppUpdate.parseGitHubRelease(Data(bad.utf8)), bad)
+        }
+    }
+
+    func testGitHubOTADownloadAndStageVerification() throws {
+        func makeStubApp(bundleID: String, version: String, folder: URL) throws -> URL {
+            let app = folder.appendingPathComponent("Rufus.app")
+            let macos = app.appendingPathComponent("Contents/MacOS")
+            try FileManager.default.createDirectory(at: macos, withIntermediateDirectories: true)
+            let plist: [String: Any] = [
+                "CFBundleIdentifier": bundleID,
+                "CFBundleName": "Rufus",
+                "CFBundleExecutable": "Rufus",
+                "CFBundlePackageType": "APPL",
+                "CFBundleShortVersionString": version,
+                "CFBundleVersion": "10"
+            ]
+            let plistData = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+            try plistData.write(to: app.appendingPathComponent("Contents/Info.plist"))
+            let bin = macos.appendingPathComponent("Rufus")
+            try FileManager.default.copyItem(at: URL(fileURLWithPath: "/usr/bin/true"), to: bin)
+            try Tool.run("/usr/bin/codesign", ["--force", "--sign", "-", app.path])
+            return app
+        }
+
+        let validDir = root.appendingPathComponent("valid-src")
+        let validApp = try makeStubApp(bundleID: "com.ridadev.rufus", version: "1.10", folder: validDir)
+        let zipFile = root.appendingPathComponent("Rufus-1.10.zip")
+        try Tool.run("/usr/bin/ditto", ["-c", "-k", "--keepParent", validApp.path, zipFile.path])
+        let zipData = try Data(contentsOf: zipFile)
+        let zipSHA = SHA256.hash(data: zipData).map { String(format: "%02x", $0) }.joined()
+
+        let dmgFile = root.appendingPathComponent("Rufus-1.10.dmg")
+        try Tool.run("/usr/bin/hdiutil", ["create", "-volname", "Rufus 1.10", "-srcfolder", validDir.path, "-fs", "HFS+", "-format", "UDZO", "-ov", dmgFile.path])
+        let dmgData = try Data(contentsOf: dmgFile)
+        let dmgSHA = SHA256.hash(data: dmgData).map { String(format: "%02x", $0) }.joined()
+
+        let repo = AppUpdate.defaultRepository
+        let releaseURL = try XCTUnwrap(URL(string: "https://github.com/\(repo)/releases/tag/v1.10"))
+
+        // Allowed redirect github.com -> objects.githubusercontent.com + valid SHA-256 + staging (both .zip and .dmg).
+        for (name, payload, sha) in [("Rufus-1.10.zip", zipData, zipSHA), ("Rufus-1.10.dmg", dmgData, dmgSHA)] {
+            OTAFixture.payload = payload
+            OTAFixture.redirectTo = URL(string: "https://objects.githubusercontent.com/github-production-release-asset/\(name)")
+            let config = URLSessionConfiguration.ephemeral
+            config.protocolClasses = [OTAFixture.self]
+            let update = AppUpdate(
+                version: "1.10",
+                file: name,
+                sha256: sha,
+                summary: "Test release",
+                downloadURL: try XCTUnwrap(URL(string: "https://github.com/\(repo)/releases/download/v1.10/\(name)")),
+                releaseURL: releaseURL
+            )
+            let work = root.appendingPathComponent("work-" + name)
+            try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+            let downloaded = try AppUpdate.downloadVerified(update, into: work, configuration: config) { _ in }
+            let staged = try AppUpdate.stageApp(from: downloaded, expectedVersion: "1.10", workDir: work)
+            XCTAssertTrue(FileManager.default.fileExists(atPath: staged.appendingPathComponent("Contents/MacOS/Rufus").path))
+        }
+
+        // Untrusted redirect host is rejected.
+        OTAFixture.payload = zipData
+        OTAFixture.redirectTo = URL(string: "https://evil.invalid/Rufus-1.10.zip")
+        let badRedirectConfig = URLSessionConfiguration.ephemeral
+        badRedirectConfig.protocolClasses = [OTAFixture.self]
+        let badRedirectUpdate = AppUpdate(
+            version: "1.10", file: "Rufus-1.10.zip", sha256: zipSHA, summary: "",
+            downloadURL: try XCTUnwrap(URL(string: "https://github.com/\(repo)/releases/download/v1.10/Rufus-1.10.zip")),
+            releaseURL: releaseURL
+        )
+        let badRedirWork = root.appendingPathComponent("bad-redir")
+        try FileManager.default.createDirectory(at: badRedirWork, withIntermediateDirectories: true)
+        XCTAssertThrowsError(try AppUpdate.downloadVerified(badRedirectUpdate, into: badRedirWork, configuration: badRedirectConfig) { _ in })
+
+        // SHA-256 mismatch is rejected and leaves no unverified package behind.
+        OTAFixture.redirectTo = nil
+        let badHashUpdate = AppUpdate(
+            version: "1.10", file: "Rufus-1.10.zip", sha256: String(repeating: "0", count: 64), summary: "",
+            downloadURL: try XCTUnwrap(URL(string: "https://github.com/\(repo)/releases/download/v1.10/Rufus-1.10.zip")),
+            releaseURL: releaseURL
+        )
+        let badHashWork = root.appendingPathComponent("bad-hash")
+        try FileManager.default.createDirectory(at: badHashWork, withIntermediateDirectories: true)
+        XCTAssertThrowsError(try AppUpdate.downloadVerified(badHashUpdate, into: badHashWork, configuration: badRedirectConfig) { _ in })
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: badHashWork.path), [])
+
+        // Wrong bundle ID or mismatched version in downloaded app is rejected.
+        let wrongIDDir = root.appendingPathComponent("wrong-id")
+        let wrongIDApp = try makeStubApp(bundleID: "com.evil.fake", version: "1.10", folder: wrongIDDir)
+        let wrongIDZip = root.appendingPathComponent("wrong-id.zip")
+        try Tool.run("/usr/bin/ditto", ["-c", "-k", "--keepParent", wrongIDApp.path, wrongIDZip.path])
+        let wrongWork = root.appendingPathComponent("wrong-work")
+        try FileManager.default.createDirectory(at: wrongWork, withIntermediateDirectories: true)
+        XCTAssertThrowsError(try AppUpdate.stageApp(from: wrongIDZip, expectedVersion: "1.10", workDir: wrongWork))
+        XCTAssertThrowsError(try AppUpdate.stageApp(from: zipFile, expectedVersion: "9.9", workDir: wrongWork))
+    }
+
+    func testOTAInPlaceSwapAndReadOnlyCheck() throws {
+        XCTAssertFalse(AppUpdate.canReplaceInPlace(URL(fileURLWithPath: "/Volumes/Rufus for Mac 1.5/Rufus.app")))
+        XCTAssertFalse(AppUpdate.canReplaceInPlace(URL(fileURLWithPath: "/private/var/folders/xx/AppTranslocation/123/d/Rufus.app")))
+        XCTAssertFalse(AppUpdate.canReplaceInPlace(root.appendingPathComponent("NotAnApp")))
+
+        let apps = root.appendingPathComponent("Applications")
+        let oldApp = apps.appendingPathComponent("Rufus.app")
+        let newApp = root.appendingPathComponent("staged/Rufus.app")
+        try FileManager.default.createDirectory(at: oldApp, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: newApp, withIntermediateDirectories: true)
+        try Data("1.5".utf8).write(to: oldApp.appendingPathComponent("version.txt"))
+        try Data("1.10".utf8).write(to: newApp.appendingPathComponent("version.txt"))
+
+        XCTAssertTrue(AppUpdate.canReplaceInPlace(oldApp))
+        try AppUpdate.replaceBundle(stagedApp: newApp, targetApp: oldApp)
+        XCTAssertEqual(try String(contentsOf: oldApp.appendingPathComponent("version.txt"), encoding: .utf8), "1.10")
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: apps.path), ["Rufus.app"])
     }
 
     func testBootExFromWIM() throws {
@@ -307,6 +469,29 @@ private final class ISOFixture: URLProtocol {
         let response = HTTPURLResponse(url:request.url!,statusCode:200,httpVersion:"HTTP/1.1",headerFields:["Content-Length":String(Self.data.count)])!
         client?.urlProtocol(self,didReceive:response,cacheStoragePolicy:.notAllowed)
         client?.urlProtocol(self,didLoad:Self.data)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+    override func stopLoading() {}
+}
+
+private final class OTAFixture: URLProtocol {
+    static var payload = Data()
+    static var redirectTo: URL?
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        guard let url = request.url else { return }
+        if let dest = Self.redirectTo, url.host?.lowercased() == "github.com" {
+            let response = HTTPURLResponse(url: url, statusCode: 302, httpVersion: "HTTP/1.1",
+                                           headerFields: ["Location": dest.absoluteString])!
+            client?.urlProtocol(self, wasRedirectedTo: URLRequest(url: dest), redirectResponse: response)
+            return
+        }
+        let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1",
+                                       headerFields: ["Content-Length": String(Self.payload.count),
+                                                      "Content-Type": "application/octet-stream"])!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Self.payload)
         client?.urlProtocolDidFinishLoading(self)
     }
     override func stopLoading() {}
