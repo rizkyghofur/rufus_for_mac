@@ -144,7 +144,7 @@ Optional Developer ID signing and Apple notarization:
 SIGN_ID="Developer ID Application: ..." NOTARY_PROFILE="your-profile" ./rilis.sh
 ```
 
-See [docs/RISET.md](docs/RISET.md), [docs/WINDOWS.md](docs/WINDOWS.md), [Vendor/README.md](Vendor/README.md), and [Rufus/Boot/NOTICE.txt](Rufus/Boot/NOTICE.txt) for architecture notes, verification scope, and third-party notices.
+See [docs/en/RESEARCH.md](docs/en/RESEARCH.md), [docs/en/WINDOWS.md](docs/en/WINDOWS.md), [Vendor/README.md](Vendor/README.md), and [Rufus/Boot/NOTICE.txt](Rufus/Boot/NOTICE.txt) for architecture notes, verification scope, and third-party notices.
 
 ### Known Limitations
 
