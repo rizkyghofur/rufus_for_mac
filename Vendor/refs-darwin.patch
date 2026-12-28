@@ -1,0 +1,297 @@
+--- a/userspace/Makefile
++++ b/userspace/Makefile
+@@ -95,6 +95,7 @@
+ LIB_SRC  := $(CORE_SRC) refs_user.c refs_pcache.c refs_codec.c refs_sha256.c refs_part.c refs_tool.c \
+ 	    refs_img.c refs_vhdx.c refs_vhd.c refs_qcow2.c refs_recover.c refs_log.c refs_usn.c refs_strict.c refs_strict_ver.c $(LIB_EXTRA_W) \
+ 	    $(if $(EFS_OK),efs/refs_efs_key.c)
++LIB_SRC := $(filter-out refs_dev_inuse.c refs_tool.c refs_upgrade_log.c refs_upgrade_run.c refs_img.c refs_vhdx.c refs_vhd.c refs_qcow2.c refs_recover.c refs_usn.c,$(LIB_SRC))
+ TEST_SRC := kunit_runner.c $(CORE)/tests/refs_dev_test.c $(CORE)/tests/refs_copy_test.c \
+ 	    $(CORE)/tests/refs_util_test.c $(CORE)/tests/refs_crc_test.c \
+ 	    $(CORE)/tests/refs_build.c $(CORE)/tests/refs_build_v1x.c $(CORE)/tests/refs_ref_test.c \
+--- a/userspace/refs_mkfs_dev.c
++++ b/userspace/refs_mkfs_dev.c
+@@ -36,10 +36,10 @@
+ #include <sys/file.h>
+ #include <sys/ioctl.h>
+ #include <sys/stat.h>
+-#include <sys/sysmacros.h>
++
+ #include <unistd.h>
+-#include <linux/fs.h>
+ 
++
+ #include "refs_mkfs.h"
+ #include "refs_user.h"
+ 
+@@ -351,92 +351,25 @@
+ 			const struct refs_inuse_env *env,
+ 			struct refs_mkfs_target *t, char *err, size_t errlen)
+ {
+-	struct refs_inuse_env def = {
+-		.mountinfo = "/proc/self/mountinfo",
+-		.sys_dev_block = "/sys/dev/block",
+-		.sys_block = "/sys/block",
+-	};
+-	char why[256];
+ 	struct stat st;
+ 	int fd, ret;
+ 	u64 fsize = 0;
+ 
+-	if (env) {
+-		if (env->mountinfo)
+-			def.mountinfo = env->mountinfo;
+-		if (env->sys_dev_block)
+-			def.sys_dev_block = env->sys_dev_block;
+-		if (env->sys_block)
+-			def.sys_block = env->sys_block;
+-	}
+-	env = &def;
+ 	memset(t, 0, sizeof(*t));
+ 	t->path = o->target;
+ 	if (!o->target)
+ 		return msg(err, errlen, REFS_MKFS_EXIT_USAGE, "no TARGET given");
+-	/* 1. the type; a symlink is followed */
+-	if (stat(o->target, &st) < 0) {
+-		if (errno != ENOENT)
+-			return msg(err, errlen, REFS_MKFS_EXIT_IO, "%s: %s",
+-				   o->target, strerror(errno));
+-		if (!o->have_size)
+-			return msg(err, errlen, REFS_MKFS_EXIT_USAGE,
+-				   "%s does not exist (--size creates an image file)",
+-				   o->target);
+-		t->bytes = o->size;
+-		t->grow = true;
+-		t->sector_size = o->sector_size ? o->sector_size : 512;
+-		goto rules;
+-	}
++	/* Darwin: only private, already sized, empty staging files. */
++	if (o->have_size || o->force || lstat(o->target, &st) < 0 ||
++	    !S_ISREG(st.st_mode) || st.st_nlink != 1 || st.st_blocks != 0)
++		return msg(err, errlen, REFS_MKFS_EXIT_REFUSED,
++			   "expected an empty sparse regular file");
+ 	t->exists = true;
+ 	t->rdev = st.st_rdev;
+ 	t->st_dev = st.st_dev;
+ 	t->ino = st.st_ino;
+-	if (S_ISDIR(st.st_mode))
+-		return msg(err, errlen, REFS_MKFS_EXIT_USAGE,
+-			   "%s is a directory", o->target);
+-	t->is_blk = S_ISBLK(st.st_mode);
+-	if (!t->is_blk && !S_ISREG(st.st_mode))
+-		return msg(err, errlen, REFS_MKFS_EXIT_USAGE,
+-			   "%s is neither a block device nor a regular file",
+-			   o->target);
+-	/* 2. the size */
+-	if (t->is_blk) {
+-		if (o->have_size)
+-			return msg(err, errlen, REFS_MKFS_EXIT_USAGE,
+-				   "--size applies to image files, not to a block device");
+-		if (o->sector_size)
+-			return msg(err, errlen, REFS_MKFS_EXIT_USAGE,
+-				   "--sector-size applies to image files; the device decides");
+-		fd = open(o->target, O_RDONLY | O_CLOEXEC | O_NONBLOCK);
+-		if (fd < 0)
+-			return msg(err, errlen, REFS_MKFS_EXIT_IO, "%s: %s",
+-				   o->target, strerror(errno));
+-		if (ioctl(fd, BLKGETSIZE64, &fsize) < 0) {
+-			ret = msg(err, errlen, REFS_MKFS_EXIT_IO,
+-				  "%s: cannot read the size: %s", o->target,
+-				  strerror(errno));
+-			close(fd);
+-			return ret;
+-		}
+-		/* 3. the sector size */
+-		{
+-			int ss = 0;
+-
+-			if (ioctl(fd, BLKSSZGET, &ss) < 0)
+-				ss = 0;
+-			t->sector_size = ss;
+-		}
+-		close(fd);
+-	} else {
+-		fsize = st.st_size;
+-		t->sector_size = o->sector_size ? o->sector_size : 512;
+-		if (o->have_size && o->size < fsize)
+-			return msg(err, errlen, REFS_MKFS_EXIT_REFUSED,
+-				   "--size %llu is smaller than the file (%llu bytes); it would cut off data",
+-				   (unsigned long long)o->size,
+-				   (unsigned long long)fsize);
+-	}
++	 fsize = st.st_size;
++	 t->sector_size = o->sector_size ? o->sector_size : 512;
+ 	t->bytes = o->have_size && o->size > fsize ? o->size : fsize;
+ 	t->grow = t->bytes > fsize;
+ 	t->checked_size = fsize;
+@@ -446,19 +379,6 @@
+ 		return ret;
+ 	/* 4. mounted or held */
+ 	if (t->exists) {
+-		ret = refs_inuse_check(env, &st, why, sizeof(why));
+-		/*
+-		 * an unreadable or oversized mount table is no proof that
+-		 * nothing is mounted
+-		 */
+-		if (ret < 0)
+-			return msg(err, errlen, REFS_MKFS_EXIT_REFUSED,
+-				   "cannot read the whole mount table %s (unreadable or above %u MiB); cannot tell whether %s is in use",
+-				   env->mountinfo, REFS_INUSE_MTAB_MAX >> 20,
+-				   o->target);
+-		if (ret)
+-			return msg(err, errlen, REFS_MKFS_EXIT_REFUSED,
+-				   "%s is in use: %s", o->target, why);
+ 		/* 5. the signature probe */
+ 		ret = probe(o->target, fsize, &t->sig);
+ 		if (ret)
+@@ -526,7 +446,7 @@
+ 		       char *err, size_t errlen)
+ {
+ 	int flags = O_RDWR | O_CLOEXEC | O_NONBLOCK, fd, ret;
+-	struct flock ofd = { .l_type = F_WRLCK, .l_whence = SEEK_SET };
++	
+ 	struct stat st;
+ 	u64 size;
+ 
+@@ -541,7 +461,7 @@
+ 	}
+ 	if (t->is_blk)
+ 		flags |= O_EXCL;
+-	fd = open(t->path, flags);
++	fd = open(t->path, flags | O_NOFOLLOW);
+ 	if (fd < 0)
+ 		return msg(err, errlen,
+ 			   errno == EBUSY ? REFS_MKFS_EXIT_REFUSED : REFS_MKFS_EXIT_IO,
+@@ -555,15 +475,7 @@
+ 			  strerror(errno));
+ 		goto fail;
+ 	}
+-	if (t->is_blk) {
+-		if (!S_ISBLK(st.st_mode) || st.st_rdev != t->rdev ||
+-		    ioctl(fd, BLKGETSIZE64, &size) < 0 || size != t->checked_size) {
+-			ret = msg(err, errlen, REFS_MKFS_EXIT_REFUSED,
+-				  "%s changed between the checks and the open; nothing was written",
+-				  t->path);
+-			goto fail;
+-		}
+-	} else {
++	{
+ 		if (!S_ISREG(st.st_mode) ||
+ 		    (t->exists && (st.st_dev != t->st_dev || st.st_ino != t->ino ||
+ 				   (u64)st.st_size != t->checked_size)) ||
+@@ -574,8 +486,7 @@
+ 			goto fail;
+ 		}
+ 		/* busy: another flock holder, or another open file description's lock */
+-		if (flock(fd, LOCK_EX | LOCK_NB) < 0 ||
+-		    fcntl(fd, F_OFD_SETLK, &ofd) < 0) {
++		if (flock(fd, LOCK_EX | LOCK_NB) < 0) {
+ 			ret = msg(err, errlen,
+ 				  errno == EWOULDBLOCK || errno == EAGAIN ||
+ 				  errno == EACCES ? REFS_MKFS_EXIT_REFUSED :
+--- a/userspace/refs_user.c
++++ b/userspace/refs_user.c
+@@ -13,8 +13,8 @@
+ #include <sys/stat.h>
+ #include <time.h>
+ #include <unistd.h>
+-#include <linux/fs.h>
+ 
++
+ #include "refs_alloc_load.h"
+ #include "refs_le.h"
+ #include "refs_user.h"
+@@ -332,7 +332,7 @@
+ /* A full cache flush of the data (F-WR-040): fdatasync, also on block devices */
+ static int filedev_fdatasync(struct filedev *f)
+ {
+-	while (fdatasync(f->fd) < 0) {
++	while (fsync(f->fd) < 0) {
+ 		if (errno != EINTR)
+ 			return -errno;
+ 	}
+@@ -476,10 +476,7 @@
+ 	if ((S_ISREG(st.st_mode) || S_ISBLK(st.st_mode)) &&
+ 	    fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) & ~O_NONBLOCK) < 0)
+ 		goto fail_errno;
+-	if (S_ISBLK(st.st_mode)) {
+-		if (ioctl(fd, BLKGETSIZE64, &size) < 0)
+-			goto fail_errno;
+-	} else if (S_ISREG(st.st_mode)) {
++	if (S_ISREG(st.st_mode)) {
+ 		size = (u64)st.st_size;
+ 	} else {
+ 		close(fd);
+@@ -804,21 +801,8 @@
+ 		close(fd);
+ 		return -EINVAL;
+ 	}
+-	if (blk) {
+-		if (ioctl(fd, BLKROGET, &ro) < 0 ||
+-		    ioctl(fd, BLKGETSIZE64, &size) < 0 ||
+-		    ioctl(fd, BLKSSZGET, &lbs) < 0)
+-			goto fail_errno;
+-		if (!ro) {
+-			close(fd);
+-			return -EPERM;
+-		}
+-		/* O_DIRECT on the same file: no check-then-reopen race */
+-		if (fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_DIRECT) < 0)
+-			goto fail_errno;
+-	} else {
+-		size = (u64)st->st_size;
+-	}
++	if (blk) { close(fd); return -EINVAL; }
++	size = st->st_size;
+ 	v = refs_zalloc(sizeof(*v));
+ 	if (!v) {
+ 		close(fd);
+--- a/userspace/refs_mkfs_rand.c
++++ b/userspace/refs_mkfs_rand.c
+@@ -19,7 +19,7 @@
+  */
+ #include <errno.h>
+ #include <string.h>
+-#include <sys/random.h>
++#include <stdlib.h>
+ #include <time.h>
+ 
+ #include "refs_mkfs.h"
+@@ -75,15 +75,7 @@
+ 	}
+ 	if (r->src)
+ 		return r->src(buf, len) == (ssize_t)len ? 0 : -EIO;
+-	while (done < len) {
+-		ssize_t n = getrandom(p + done, len - done, 0);
+-
+-		if (n < 0 && errno == EINTR)
+-			continue;
+-		if (n <= 0)
+-			return -EIO;
+-		done += n;
+-	}
++	arc4random_buf(buf, len);
+ 	return 0;
+ }
+ 
+--- a/userspace/refs_strict.c
++++ b/userspace/refs_strict.c
+@@ -2031,7 +2031,7 @@
+ 	return c ? c : (int)a->len - (int)bl;
+ }
+ 
+-static int id_sort(const void *x, const void *y, void *ctx)
++static int id_sort(void *ctx, const void *x, const void *y)
+ {
+ 	const struct idrow *b = y;
+ 	const u8 *names = ctx;
+@@ -2057,8 +2057,8 @@
+ 		return;
+ 	}
+ 	if (st->nids > 1)	/* a directory without 0x20 rows has no array */
+-		qsort_r(st->ids, st->nids, sizeof(*st->ids), id_sort,
+-			st->idnames);
++		qsort_r(st->ids, st->nids, sizeof(*st->ids), st->idnames,
++                        id_sort);
+ }
+ 
+ /*

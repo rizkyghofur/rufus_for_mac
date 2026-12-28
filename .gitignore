@@ -1,0 +1,17 @@
+# Build & Xcode artifacts
+build/
+DerivedData/
+xcuserdata/
+xcdebugger/
+*.xcresult
+*.xcuserdatad
+
+# Local release website & generated archives
+landing/
+
+# macOS & temporary files
+.DS_Store
+._*
+*.swp
+*.tmp
+*.log
