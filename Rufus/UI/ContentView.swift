@@ -31,7 +31,7 @@ struct ContentView: View {
     var body: some View {
         VStack(spacing: 0) {
             form
-                .disabled(model.busy || model.inspecting)
+                .disabled(model.busy || model.inspecting || model.dbx == .checking)
                 .padding(.horizontal, 18)
             footer
         }
@@ -41,7 +41,7 @@ struct ContentView: View {
         .background(Color(nsColor: .windowBackgroundColor))
         .overlay { if targeted { RoundedRectangle(cornerRadius: 9).stroke(Color.accentColor, lineWidth: 3) } }
         .dropDestination(for: URL.self) { urls, _ in
-            guard !model.busy, let url = urls.first else { return false }
+            guard !model.busy, !model.inspecting, model.dbx != .checking, let url = urls.first else { return false }
             model.select(url)
             return true
         } isTargeted: { targeted = $0 }
@@ -202,7 +202,7 @@ struct ContentView: View {
                             Toggle(tr("Eject USB when finished", "Keluarkan saat selesai"), isOn: $model.options.eject)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
-                        if !raw && model.options.scheme == "MBR" {
+                        if !raw && model.options.scheme == "MBR" && model.options.fs != "ExFAT" {
                             GridRow {
                                 Toggle(tr("Add fixes for old BIOSes", "Perbaikan BIOS lama"), isOn: $model.options.oldBIOS)
                                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -404,6 +404,7 @@ struct ContentView: View {
     }
 
     private var status: String {
+        if model.dbx == .checking { return tr("Checking Secure Boot DBX…", "Memeriksa Secure Boot DBX…") }
         if model.inspecting { return tr("Reading Windows editions…", "Membaca edisi Windows…") }
         if model.stopping { return tr("Stopping…", "Menghentikan…") }
         if model.phase.isEmpty { return tr("READY", "SIAP") }
@@ -515,7 +516,11 @@ struct FullRowDisclosureStyle: DisclosureGroupStyle {
 
 private extension View {
     @ViewBuilder func wideChoice() -> some View {
+        #if compiler(>=6.2)
         if #available(macOS 26, *) { buttonSizing(.flexible) }
         else { self }
+        #else
+        self
+        #endif
     }
 }
